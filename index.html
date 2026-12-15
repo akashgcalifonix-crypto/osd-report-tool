@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS&amp;D Report &amp; Daily Process/RMD Automation</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand h1 { margin: 0; font-size: 17px; color: var(--accent); }
+    .brand small { color: var(--muted); font-size: 11px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .btn {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0ea5e9; }
+    button.success { background: #15803d; border-color: #22c55e; }
+    button.warn { background: #b45309; border-color: #f59e0b; }
+    button.danger { background: #b91c1c; border-color: #ef4444; }
+    input, select {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    .container { padding: 14px 18px; max-width: 1650px; margin: 0 auto; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .card .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .card .val { font-size: 19px; font-weight: 700; margin-top: 4px; }
+    .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .upload-bar {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+    }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
+    .tab-btn.active { background: var(--panel2); border-color: var(--accent); color: var(--accent); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .panel-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .flex-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    th, td { padding: 6px 8px; border: 1px solid var(--border); text-align: right; }
+    th { background: #0b1220; color: var(--accent); position: sticky; top: 0; z-index: 5; text-align: center; }
+    td.left, th.left { text-align: left; }
+    td.sticky-col, th.sticky-col { position: sticky; left: 0; background: #152033; z-index: 6; font-weight: 600; }
+    th.sticky-col { z-index: 8; background: #0b1220; }
+    tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .pill.ok { background: rgba(34,197,94,.18); color: #4ade80; }
+    .pill.warn { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .pill.bad { background: rgba(239,68,68,.18); color: #f87171; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; width: 95%; max-width: 540px; max-height: 90vh; overflow: auto;
+    }
+    .modal h3 { margin-top: 0; color: var(--accent); }
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .toast {
+      position: fixed; bottom: 16px; right: 16px; background: #0284c7; color: #fff;
+      padding: 10px 14px; border-radius: 8px; font-weight: 600; display: none; z-index: 90;
+    }
+    .num-input { width: 95px; text-align: right; }
+    .cat-select { min-width: 115px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>OS&amp;D Process &amp; RMD Report Tool</h1>
+    <small id="syncStatusText">Initializing local DB &amp; feed...</small>
+  </div>
+  <div class="toolbar">
+    <label title="Lock auto-mail sync up to this date so saved/edited work is never overwritten">
+      Verified Until:
+      <input type="date" id="verifiedUntilInput" />
+    </label>
+    <button onclick="saveVerifiedLock()">Lock Date</button>
+    <button onclick="syncFromFeed(true)">Auto-Mail Sync</button>
+    <button class="primary" onclick="pullFromCloud()">Pull Cloud</button>
+    <button class="success" onclick="pushToCloud()">Push Cloud</button>
+    <button onclick="saveKnowledgeBase()">Save KB</button>
+    <button class="warn" onclick="exportAllToXlsx()">Export .xlsx</button>
+    <button onclick="openSettings()">Cloud / API Settings</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- KPI Cards -->
+  <div class="cards" id="kpiCards"></div>
+
+  <!-- Upload & Paste Bar -->
+  <div class="upload-bar">
+    <div class="flex-row">
+      <strong>Import Data:</strong>
+      <label class="btn">
+        Excel / CSV (.xlsx/.xls/.csv)
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden onchange="handleExcelUpload(event)" />
+      </label>
+      <label class="btn">
+        Email (.eml)
+        <input type="file" id="emlFileInput" accept=".eml" hidden onchange="handleEmlUpload(event)" />
+      </label>
+      <label class="btn">
+        Screenshot / Image (OCR)
+        <input type="file" id="imgFileInput" accept="image/*" hidden onchange="handleImageUpload(event)" />
+      </label>
+      <span style="color:var(--muted);font-size:11px;">Tip: Press <b>Ctrl+V</b> anywhere to OCR a pasted screenshot.</span>
+    </div>
+    <div class="flex-row">
+      <label>Active Snapshot Date:
+        <select id="snapshotSelect" onchange="onSnapshotChange()"></select>
+      </label>
+      <button onclick="createEmptyDailySnapshot()">+ New Date</button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tabModels', this)">1. Daily Model Data (Editable)</button>
+    <button class="tab-btn" onclick="switchTab('tabScrapMatrix', this)">2. Process Scrap Rate % (Weekly &amp; Monthly OS&amp;D)</button>
+    <button class="tab-btn" onclick="switchTab('tabLossReport', this)">3. Loss Report (Product-Wise &amp; Charging Case)</button>
+    <button class="tab-btn" onclick="switchTab('tabDailyWeekly', this)">4. Daily → Weekly Rollup &amp; Charging Case Input</button>
+    <button class="tab-btn" onclick="switchTab('tabOdmSummary', this)">5. ODM &amp; Top Loss Analysis</button>
+  </div>
+
+  <!-- TAB 1: Interactive Model Table -->
+  <div id="tabModels" class="tab-panel active">
+    <div class="panel-box flex-row" style="justify-content:space-between;">
+      <div class="flex-row">
+        <input type="text" id="searchModel" placeholder="Search Model / ODM / Group..." oninput="renderModelTable()" />
+        <select id="filterCategory" onchange="renderModelTable()">
+          <option value="">All Products</option>
+          <option>Earbuds</option>
+          <option>Charging Case</option>
+          <option>Headphone</option>
+          <option>Smart Watch</option>
+          <option>DashCam</option>
+          <option>Power Bank</option>
+        </select>
+        <select id="filterOdm" onchange="renderModelTable()"><option value="">All ODMs</option></select>
+        <select id="filterStatus" onchange="renderModelTable()">
+          <option value="">All Status</option>
+          <option value="Active">Active</option>
+          <option value="Hold">Hold</option>
+          <option value="Excluded">Excluded</option>
+        </select>
+        <label><input type="checkbox" id="onlyNonZero" onchange="renderModelTable()" /> Only Rej/Prod &gt; 0</label>
+      </div>
+      <div class="flex-row">
+        <button onclick="recomputeCurrentSnapshotToReports()" class="primary">Sync Snapshot → OS&amp;D Reports</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="sticky-col left">Model</th>
+            <th>Status</th>
+            <th>Product Category</th>
+            <th>Process Value INR</th>
+            <th>RMD Value INR</th>
+            <th>Ttl Rej Value INR</th>
+            <th>Ttl Prod Qty</th>
+            <th>Ttl Prod Value INR</th>
+            <th>Unit Price</th>
+            <th>Overall %</th>
+            <th>Process %</th>
+            <th>RMD %</th>
+            <th>Process Reason</th>
+            <th>RMD Cause</th>
+            <th>Detectable</th>
+            <th>Remark</th>
+            <th>ODM</th>
+            <th>Group</th>
+          </tr>
+        </thead>
+        <tbody id="modelTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: Process Scrap Rate % Matrix -->
+  <div id="tabScrapMatrix" class="tab-panel">
+    <div class="panel-box flex-row" style="justify-content:space-between;">
+      <div>
+        <b>OS&amp;D Process Scrap Rate % Matrix</b>
+        <span style="color:var(--muted); margin-left:8px;">FY25-26, FY26-27 (auto-summed), Monthly (Apr_25→Dec~26+), Weekly (Wk1→Wk36+)</span>
+      </div>
+      <div class="flex-row">
+        <input type="text" id="newPeriodColName" placeholder="e.g. Wk37 or Jan~27" style="width:140px;" />
+        <select id="newPeriodType">
+          <option value="week">Add Week Column</option>
+          <option value="month">Add Month Column</option>
+        </select>
+        <button onclick="addCustomPeriodColumn()">+ Add Column</button>
+        <button class="primary" onclick="autoRollupWeeksAndMonths()">Recalculate Rollups</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="scrapMatrixTable"></table>
+    </div>
+  </div>
+
+  <!-- TAB 3: Loss Report (Product-Wise + Charging Case) -->
+  <div id="tabLossReport" class="tab-panel">
+    <div class="panel-box flex-row" style="justify-content:space-between;">
+      <div>
+        <b>Product-Wise Loss Report (%)</b>
+        <span style="color:var(--muted); margin-left:8px;">
+          Note: <b>Charging Case</b> uses <b>Earbuds Production Value</b> with its separate <b>Charging Case Process Scrap Value</b>.
+        </span>
+      </div>
+      <div class="flex-row">
+        <button class="primary" onclick="recalcLossReportFromSnapshots()">Refresh Monthly Loss %</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="lossReportTable"></table>
+    </div>
+  </div>
+
+  <!-- TAB 4: Daily -> Weekly Rollup & Charging Case Input -->
+  <div id="tabDailyWeekly" class="tab-panel">
+    <div class="panel-box">
+      <div class="flex-row" style="justify-content:space-between; margin-bottom:10px;">
+        <div>
+          <b>Daily Snapshots → Weekly Delta Calculator</b>
+          <div style="color:var(--muted); font-size:11px;">
+            Each daily email contains Month-to-Date (MTD) cumulative figures. Assign each snapshot's Fiscal Week (e.g. <code>Wk36</code>, <code>Wk37</code>) and enter <b>Charging Case Process Scrap Value (INR)</b>; click <b>Commit Week to OS&amp;D</b> to compute Weekly delta = (End of Week MTD − Prior Week End MTD).
+          </div>
+        </div>
+        <button class="success" onclick="commitAllWeeklyRollups()">Commit All Weeks → OS&amp;D Matrix</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Date</th>
+              <th>Month</th>
+              <th>Fiscal Week</th>
+              <th>Snapshot Mode</th>
+              <th>MTD Prod Value</th>
+              <th>MTD Process Value</th>
+              <th>MTD RMD Value</th>
+              <th>Earbuds Prod Value</th>
+              <th>Charging Case Process Scrap (INR)</th>
+              <th>Charging Case %</th>
+              <th>Source / File</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="dailySnapshotBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: ODM & Top Loss Analysis -->
+  <div id="tabOdmSummary" class="tab-panel">
+    <div class="panel-box">
+      <b>ODM-Wise Process &amp; RMD Summary (Active Snapshot)</b>
+      <div class="table-wrap" style="margin-top:8px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">ODM Name</th>
+              <th>Models</th>
+              <th>Prod Value INR</th>
+              <th>Process Value INR</th>
+              <th>RMD Value INR</th>
+              <th>Total Rej Value INR</th>
+              <th>Process %</th>
+              <th>RMD %</th>
+              <th>Overall %</th>
+            </tr>
+          </thead>
+          <tbody id="odmSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel-box">
+      <b>Top 15 Loss Models (By Process + RMD Value INR)</b>
+      <div class="table-wrap" style="margin-top:8px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Model</th>
+              <th class="left">Product</th>
+              <th class="left">ODM</th>
+              <th>Prod Value INR</th>
+              <th>Process Value INR</th>
+              <th>RMD Value INR</th>
+              <th>Total Rej INR</th>
+              <th>Overall %</th>
+            </tr>
+          </thead>
+          <tbody id="topLossBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h3>Cloud Sync &amp; AI OCR Settings</h3>
+    <div class="form-grid">
+      <label>Google Apps Script Web App URL (CLOUD_API_URL)
+        <input type="text" id="cfgCloudUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+      <label>4-Digit ACCESS_PIN
+        <input type="password" id="cfgAccessPin" placeholder="1234" />
+      </label>
+      <label>Optional Gemini API Key (for Screenshot Vision Parsing)
+        <input type="password" id="cfgGeminiKey" placeholder="AIza... (stored locally only)" />
+      </label>
+      <label>Default Snapshot Import Date (for Excel / Image uploads without date)
+        <input type="date" id="cfgDefaultDate" />
+      </label>
+    </div>
+    <div class="flex-row" style="justify-content:flex-end; margin-top:14px;">
+      <button onclick="closeSettings()">Cancel</button>
+      <button class="primary" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== CONSTANTS & BASELINE =====================
+const DB_NAME = 'osd_report_db_v1';
+const DB_STORE = 'state';
+const FEED_URL = 'data/osd_feed.json';
+
+const PROCESS_REASONS = ['', 'Soldering Issue', 'Glue / Adhesive', 'Assembly Damage', 'Cosmetic / Scratch', 'Testing Fail', 'Speaker / Mic', 'Battery / PCB', 'Drop / Mishandling', 'Other'];
+const RMD_CAUSES = ['', 'Incoming Component Defect', 'IQC Missed', 'Vendor Molding', 'PCBA / IC Fail', 'Battery Cell', 'Speaker Driver', 'Wire / Cable', 'Other'];
+const DETECT_OPTS = ['', 'Detectable', 'Non-Detectable'];
+const PRODUCTS = ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank', 'Exclude'];
+
+// Exact baseline from OS&D Report Dec 2026 Wk36 Updated.xlsx
+const BASELINE_OS_REPORT = {
+  months: [
+    'Apr_25','May_2025','Jun_2025','Jul_2025','Aug_2025','Sep_2025','Oct_2025','Nov_2025','Dec_2025','Jan_2026','Feb_2026','Mar~2026',
+    'Apr~2026','May~26','Jun~26','Jul~26','Aug~26','Sep~26','Oct~26','Nov~26','Dec~26'
+  ],
+  weeks: [
+    'Wk1','Wk2','Wk3','Wk4','Wk5','Wk6','Wk7','Wk8','Wk9','Wk10','Wk11','Wk12','Wk13','Wk14','Wk15','Wk16','Wk17','Wk18',
+    'Wk19','Wk20','Wk21','Wk22','Wk23','Wk24','Wk25','Wk26','Wk27','Wk28','Wk29','Wk30','Wk31','Wk32','Wk33','Wk34','Wk35','Wk36'
+  ],
+  fy2526: { prod: 4949512121, proc: 20895287.99 },
+  periodData: {
+    'Apr_25':   { prod: 563750945, proc: 2115346.324 },
+    'May_2025': { prod: 548676555, proc: 2259876 },
+    'Jun_2025': { prod: 578314444, proc: 2028892 },
+    'Jul_2025': { prod: 748138681, proc: 2599885 },
+    'Aug_2025': { prod: 763133657, proc: 2503188 },
+    'Sep_2025': { prod: 624228034, proc: 2739556 },
+    'Oct_2025': { prod: 294199865, proc: 1206054 },
+    'Nov_2025': { prod: 334361437, proc: 1355505 },
+    'Dec_2025': { prod: 267318365, proc: 1213685 },
+    'Jan_2026': { prod: 246149475, proc: 933853 },
+    'Feb_2026': { prod: 236026060, proc: 596633 },
+    'Mar~2026': { prod: 218219573, proc: 579998 },
+    'Apr~2026': { prod: 295757651, proc: 720816 },
+    'May~26':   { prod: 349982698, proc: 974037 },
+    'Jun~26':   { prod: 368755133, proc: 970007 },
+    'Jul~26':   { prod: 477810582, proc: 1429096 },
+    'Aug~26':   { prod: 482489432, proc: 1519649 },
+    'Sep~26':   { prod: 593749356, proc: 1768500 },
+    'Oct~26':   { prod: 544010686, proc: 1438978 },
+    'Nov~26':   { prod: 277277672, proc: 728766 },
+    'Dec~26':   { prod: 0, proc: 0 },
+    'Wk1':  { prod: 40851897, proc: 93774 },
+    'Wk2':  { prod: 71754439, proc: 204885 },
+    'Wk3':  { prod: 43097193, proc: 126608 },
+    'Wk4':  { prod: 80322532, proc: 171365 },
+    'Wk5':  { prod: 72512575.87, proc: 144080 },
+    'Wk6':  { prod: 70783859.93, proc: 165467 },
+    'Wk7':  { prod: 85659784.24, proc: 283205 },
+    'Wk8':  { prod: 82452496, proc: 257710 },
+    'Wk9':  { prod: 82720472, proc: 231482 },
+    'Wk10': { prod: 70321440, proc: 289188 },
+    'Wk11': { prod: 86123359, proc: 195247 },
+    'Wk12': { prod: 98077311, proc: 195004 },
+    'Wk13': { prod: 83763487, proc: 201357 },
+    'Wk14': { prod: 89011160.14, proc: 262974.3244 },
+    'Wk15': { prod: 86591297.81, proc: 309479.8784 },
+    'Wk16': { prod: 85371997, proc: 427687 },
+    'Wk17': { prod: 114903889.4, proc: 290780 },
+    'Wk18': { prod: 120857440, proc: 227385 },
+    'Wk19': { prod: 118350716, proc: 337118 },
+    'Wk20': { prod: 95824378, proc: 227368 },
+    'Wk21': { prod: 122489972, proc: 338045 },
+    'Wk22': { prod: 101679633, proc: 427575 },
+    'Wk23': { prod: 130296255, proc: 450885 },
+    'Wk24': { prod: 122711985, proc: 448340 },
+    'Wk25': { prod: 125352388, proc: 413179 },
+    'Wk26': { prod: 158048157, proc: 462037 },
+    'Wk27': { prod: 113938709, proc: 318822 },
+    'Wk28': { prod: 120994508, proc: 433685 },
+    'Wk29': { prod: 138764793, proc: 341143 },
+    'Wk30': { prod: 106422872, proc: 262540 },
+    'Wk31': { prod: 140029528, proc: 289185 },
+    'Wk32': { prod: 88426692, proc: 240697 },
+    'Wk33': { prod: 19354845, proc: 13492 },
+    'Wk34': { prod: 63406353, proc: 198086 },
+    'Wk35': { prod: 89722897, proc: 183187 },
+    'Wk36': { prod: 75008027, proc: 478959 }
+  },
+  lossMonths: ['Apr~26','May~26','Jun~26','Jul~26','Aug~26','Sep~26','Oct~26','Nov~26','Dec~26'],
+  lossData: {
+    'Earbuds':       { 'Apr~26': 0.24, 'May~26': 0.28, 'Jun~26': 0.26, 'Jul~26': 0.30, 'Aug~26': 0.25, 'Sep~26': 0.24, 'Oct~26': 0.23 },
+    'Charging Case': { 'Apr~26': 0.06, 'May~26': 0.06, 'Jun~26': 0.08, 'Jul~26': 0.06, 'Aug~26': 0.07, 'Sep~26': 0.07, 'Oct~26': 0.06 },
+    'Headphone':     { 'Apr~26': 0.03, 'May~26': 0.03, 'Jun~26': 0.06, 'Jul~26': 0.12, 'Aug~26': 0.08, 'Sep~26': 0.12, 'Oct~26': 0.16 },
+    'Smart Watch':   {},
+    'DashCam':       {},
+    'Power Bank':    {},
+    'Overall':       { 'Apr~26': 0.24, 'May~26': 0.28, 'Jun~26': 0.26, 'Jul~26': 0.30, 'Aug~26': 0.31, 'Sep~26': 0.30, 'Oct~26': 0.26 }
+  }
+};
+
+let state = {
+  verifiedUntil: '',
+  activeSnapshotDate: '',
+  snapshots: {}, // date -> { date, monthLabel, weekLabel, mode:'MTD'|'Daily', chargingCaseProcessValue, rows:[] }
+  kb: {},        // modelLower -> { category, odm, group }
+  osReport: structuredClone(BASELINE_OS_REPORT),
+  lastModified: ''
+};
+
+let settings = {
+  cloudUrl: localStorage.getItem('osd_cloud_url') || '',
+  accessPin: localStorage.getItem('osd_access_pin') || '',
+  geminiKey: localStorage.getItem('osd_gemini_key') || '',
+  defaultDate: new Date().toISOString().slice(0, 10)
+};
+
+// ===================== INDEXEDDB =====================
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveLocalState() {
+  state.lastModified = new Date().toISOString();
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(state, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function loadLocalState() {
+  const db = await openDB();
+  return new Promise((resolve) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+// ===================== HELPERS =====================
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+function num(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  const n = parseFloat(String(v || '0').replace(/,/g, '').replace(/%/g, ''));
+  return isFinite(n) ? n : 0;
+}
+
+function fmtINR(v) {
+  return Math.round(num(v)).toLocaleString('en-IN');
+}
+
+function fmtDec(v, d = 2) {
+  return num(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+function inferCategory(model, group = '') {
+  const k = String(model || '').trim().toLowerCase();
+  if (state.kb[k]?.category) return state.kb[k].category;
+  const s = `${model} ${group}`.toLowerCase();
+  if (s.includes('charging case') || s.includes('c-case')) return 'Charging Case';
+  if (s.includes('rockerz') || s.includes('headphone')) return 'Headphone';
+  if (s.includes('wave') || s.includes('watch') || s.includes('lunar') || s.includes('storm')) return 'Smart Watch';
+  if (s.includes('dashcam') || s.includes('hive')) return 'DashCam';
+  if (s.includes('pb ') || s.includes('pb-') || s.includes('power bank')) return 'Power Bank';
+  return 'Earbuds';
+}
+
+function inferFiscalWeek(dateStr) {
+  // India FY starts April 1
+  if (!dateStr) return 'Wk37';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d)) return 'Wk37';
+  const fyStartYear = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  const fyStart = new Date(fyStartYear, 3, 1);
+  const diffDays = Math.floor((d - fyStart) / 86400000);
+  const wk = Math.max(1, Math.floor(diffDays / 7) + 1);
+  return 'Wk' + wk;
+}
+
+function inferMonthLabel(dateStr, rawMonth = '') {
+  if (rawMonth) {
+    const m = rawMonth.match(/([A-Za-z]{3,9})[-_\s]+(20\d{2})/);
+    if (m) return m[1].slice(0, 3) + '~' + m[2].slice(-2);
+  }
+  if (!dateStr) return 'Dec~26';
+  const d = new Date(dateStr + 'T00:00:00');
+  const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${mons[d.getMonth()]}~${String(d.getFullYear()).slice(-2)}`;
+}
+
+// ===================== CLOUD SYNC (text/plain POST) =====================
+async function pushToCloud(silent = false) {
+  if (!settings.cloudUrl || !settings.accessPin) {
+    if (!silent) toast('Set Cloud URL & PIN in Settings first.');
+    return;
+  }
+  try {
+    document.getElementById('syncStatusText').textContent = 'Pushing to Google Drive...';
+    const res = await fetch(settings.cloudUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pin: settings.accessPin, action: 'save', data: state })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Save failed');
+    document.getElementById('syncStatusText').textContent = `Cloud Synced (${new Date().toLocaleTimeString()})`;
+    if (!silent) toast('Saved to Google Drive Cloud.');
+  } catch (err) {
+    document.getElementById('syncStatusText').textContent = 'Cloud Push Error';
+    if (!silent) toast('Cloud Push Failed: ' + err.message);
+  }
+}
+
+async function pullFromCloud(silent = false) {
+  if (!settings.cloudUrl || !settings.accessPin) {
+    if (!silent) toast('Set Cloud URL & PIN in Settings first.');
+    return false;
+  }
+  try {
+    document.getElementById('syncStatusText').textContent = 'Pulling from Google Drive...';
+    const res = await fetch(settings.cloudUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pin: settings.accessPin, action: 'load' })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Load failed');
+    if (json.data && json.data.snapshots) {
+      state = {
+        ...state,
+        ...json.data,
+        osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(json.data.osReport || {}) }
+      };
+      await saveLocalState();
+      renderAll();
+    }
+    document.getElementById('syncStatusText').textContent = `Cloud Pulled (${new Date().toLocaleTimeString()})`;
+    if (!silent) toast('Synced from Google Drive Cloud.');
+    return true;
+  } catch (err) {
+    document.getElementById('syncStatusText').textContent = 'Cloud Pull Error';
+    if (!silent) toast('Cloud Pull Failed: ' + err.message);
+    return false;
+  }
+}
+
+// ===================== AUTO-MAIL FEED SYNC =====================
+async function syncFromFeed(manual = false) {
+  try {
+    const res = await fetch(`${FEED_URL}?t=${Date.now()}`);
+    if (!res.ok) return;
+    const feed = await res.json();
+    const snaps = feed.snapshots || {};
+    let added = 0;
+
+    for (const [dateKey, snap] of Object.entries(snaps)) {
+      if (state.verifiedUntil && dateKey <= state.verifiedUntil) continue;
+      const existing = state.snapshots[dateKey];
+      if (existing && existing.fileHash === snap.fileHash && existing.rows?.length) continue;
+
+      // Preserve user edits if existing rows exist with matching id
+      const prevMap = {};
+      (existing?.rows || []).forEach(r => { prevMap[r.id] = r; });
+
+      const mergedRows = (snap.rows || []).map(r => {
+        const prev = prevMap[r.id];
+        const cat = prev?.category || inferCategory(r.model, r.group);
+        return {
+          ...r,
+          category: cat,
+          status: prev?.status || r.status || 'Active',
+          processReason: prev?.processReason || r.processReason || '',
+          rmdCause: prev?.rmdCause || r.rmdCause || '',
+          detectable: prev?.detectable || '',
+          remark: prev?.remark || r.remark || ''
+        };
+      });
+
+      state.snapshots[dateKey] = {
+        date: dateKey,
+        monthLabel: snap.monthLabel || inferMonthLabel(dateKey),
+        weekLabel: existing?.weekLabel || inferFiscalWeek(dateKey),
+        mode: existing?.mode || 'MTD',
+        chargingCaseProcessValue: existing?.chargingCaseProcessValue ?? (snap.chargingCaseProcessValue || 0),
+        filename: snap.filename || 'Auto-Mail',
+        fileHash: snap.fileHash || '',
+        rows: mergedRows
+      };
+      added++;
+    }
+
+    if (added > 0) {
+      const dates = Object.keys(state.snapshots).sort();
+      if (!state.activeSnapshotDate || !state.snapshots[state.activeSnapshotDate]) {
+        state.activeSnapshotDate = dates[dates.length - 1] || '';
+      }
+      await saveLocalState();
+      recomputeAllFromSnapshots();
+      renderAll();
+      if (manual) toast(`Auto-Mail Synced ${added} snapshot(s).`);
+    } else if (manual) {
+      toast('No new unverified mail snapshots found.');
+    }
+  } catch (err) {
+    if (manual) toast('Feed sync skipped/offline.');
+  }
+}
+
+// ===================== EXCEL / .EML / OCR IMPORTS =====================
+function handleExcelUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (evt) => {
+    const wb = XLSX.read(evt.target.result, { type: 'array' });
+    await ingestWorkbook(wb, file.name);
+    e.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function ingestWorkbook(wb, filename) {
+  let importedRows = [];
+  let detectedMonth = '';
+  let chargingCaseVal = 0;
+
+  // Check if it's an OS&D Report file vs Assembly Daily Process RMD file
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (!aoa.length) continue;
+
+    if (sheetName.toLowerCase().includes('charging') || sheetName.toLowerCase().includes('case')) {
+      for (const r of aoa) {
+        if (r.join(' ').toLowerCase().includes('total') || r.join(' ').toLowerCase().includes('summary')) {
+          const firstNum = r.map(num).find(n => n > 0);
+          if (firstNum) chargingCaseVal += firstNum;
+        }
+      }
+      continue;
+    }
+
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(20, aoa.length); i++) {
+      const lower = aoa[i].map(c => String(c).trim().toLowerCase());
+      for (const cell of aoa[i]) {
+        if (String(cell).toLowerCase().includes('month')) {
+          const m = String(cell).match(/([A-Za-z]{3,9})[-_\s]+(20\d{2})/);
+          if (m) detectedMonth = m[1].slice(0, 3) + '~' + m[2].slice(-2);
+        }
+      }
+      if (lower.includes('model') && lower.some(c => c.includes('process value'))) {
+        headerIdx = i;
+        break;
+      }
+    }
+    if (headerIdx === -1) continue;
+
+    const headers = aoa[headerIdx].map(c => String(c).trim().toLowerCase());
+    const col = (...keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+    const snapDate = document.getElementById('cfgDefaultDate').value || new Date().toISOString().slice(0, 10);
+
+    for (let r = headerIdx + 1; r < aoa.length; r++) {
+      const row = aoa[r];
+      const model = String(row[col('model')] || '').trim();
+      if (!model || ['total', 'summary', 'grand total'].includes(model.toLowerCase())) continue;
+
+      const procVal = num(row[col('process value')]);
+      const rmdVal = num(row[col('rmd value')]);
+      const ttlRej = num(row[col('ttl rej value', 'total rej value')]) || (procVal + rmdVal);
+      const prodQty = num(row[col('ttl prod qty', 'prod qty')]);
+      const prodVal = num(row[col('ttl prod value', 'prod value')]);
+      const unitPrice = num(row[col('unit price')]);
+      const odm = String(row[col('odm')] || '').trim();
+      const group = String(row[col('group')] || '').trim();
+      const cat = inferCategory(model, group);
+      if (cat === 'Charging Case') chargingCaseVal += procVal;
+
+      importedRows.push({
+        id: `${snapDate}|${sheetName}|${r + 1}|${model}`,
+        date: snapDate,
+        sheet: sheetName,
+        rowIdx: r + 1,
+        model,
+        category: cat,
+        processValue: procVal,
+        rmdValue: rmdVal,
+        totalRejValue: ttlRej,
+        prodQty,
+        prodValue: prodVal,
+        unitPrice,
+        processReason: String(row[col('process')] || '').trim(),
+        rmdCause: String(row[col('rmd')] || '').trim(),
+        detectable: '',
+        remark: String(row[col('remark')] || '').trim(),
+        odm,
+        group,
+        status: 'Active'
+      });
+    }
+  }
+
+  if (!importedRows.length) {
+    toast('No Model-wise Process/RMD table detected in file.');
+    return;
+  }
+
+  const snapDate = importedRows[0].date;
+  state.snapshots[snapDate] = {
+    date: snapDate,
+    monthLabel: detectedMonth || inferMonthLabel(snapDate, filename),
+    weekLabel: state.snapshots[snapDate]?.weekLabel || inferFiscalWeek(snapDate),
+    mode: 'MTD',
+    chargingCaseProcessValue: chargingCaseVal || (state.snapshots[snapDate]?.chargingCaseProcessValue || 0),
+    filename,
+    fileHash: 'manual-' + Date.now(),
+    rows: importedRows
+  };
+  state.activeSnapshotDate = snapDate;
+  recomputeAllFromSnapshots();
+  await saveLocalState();
+  renderAll();
+  pushToCloud(true);
+  toast(`Imported ${importedRows.length} models for ${snapDate}.`);
+}
+
+function handleEmlUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (evt) => {
+    const text = evt.target.result;
+    // Extract base64 xlsx attachment from .eml
+    const match = text.match(/Content-Type:[^\n]*(?:spreadsheetml|ms-excel|octet-stream)[\s\S]*?Content-Transfer-Encoding:\s*base64\s+([\s\S]*?)\r?\n--/i);
+    if (match && match[1]) {
+      const b64 = match[1].replace(/\s+/g, '');
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const wb = XLSX.read(arr, { type: 'array' });
+      await ingestWorkbook(wb, file.name);
+    } else {
+      toast('No .xlsx attachment found in .eml file.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+document.addEventListener('paste', async (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type.startsWith('image/')) {
+      const blob = it.getAsFile();
+      await processOcrImage(blob);
+    }
+  }
+});
+
+function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (file) processOcrImage(file);
+  e.target.value = '';
+}
+
+async function processOcrImage(blob) {
+  toast('Running OCR on image...');
+  try {
+    const res = await Tesseract.recognize(blob, 'eng');
+    const lines = res.data.text.split('\n').map(l => l.trim()).filter(Boolean);
+    const snapDate = state.activeSnapshotDate || new Date().toISOString().slice(0, 10);
+    if (!state.snapshots[snapDate]) {
+      state.snapshots[snapDate] = {
+        date: snapDate, monthLabel: inferMonthLabel(snapDate), weekLabel: inferFiscalWeek(snapDate),
+        mode: 'MTD', chargingCaseProcessValue: 0, filename: 'OCR Paste', rows: []
+      };
+    }
+    let added = 0;
+    for (const ln of lines) {
+      const m = ln.match(/^([A-Za-z0-9\-\s]{3,28})\s+([\d,.]+)\s+([\d,.]+)\s+([\d,.]+)/);
+      if (m) {
+        const model = m[1].trim();
+        state.snapshots[snapDate].rows.push({
+          id: `${snapDate}|OCR|${Date.now()}|${model}`,
+          date: snapDate, sheet: 'OCR', rowIdx: added + 1,
+          model, category: inferCategory(model),
+          processValue: num(m[2]), rmdValue: num(m[3]), totalRejValue: num(m[2]) + num(m[3]),
+          prodQty: 0, prodValue: num(m[4]), unitPrice: 0,
+          processReason: '', rmdCause: '', detectable: '', remark: 'OCR Import',
+          odm: '', group: '', status: 'Active'
+        });
+        added++;
+      }
+    }
+    if (added > 0) {
+      state.activeSnapshotDate = snapDate;
+      await saveLocalState();
+      renderAll();
+      toast(`OCR extracted ${added} rows into ${snapDate}.`);
+    } else {
+      toast('OCR finished, but no Model+Numeric rows matched.');
+    }
+  } catch (err) {
+    toast('OCR failed: ' + err.message);
+  }
+}
+
+// ===================== ROLLUP ENGINE =====================
+function getSnapshotTotals(snap) {
+  const activeRows = (snap?.rows || []).filter(r => r.status === 'Active' && r.category !== 'Exclude');
+  const totals = {
+    prod: 0, proc: 0, rmd: 0,
+    byCat: {
+      'Earbuds': { prod: 0, proc: 0 },
+      'Charging Case': { prod: 0, proc: 0 },
+      'Headphone': { prod: 0, proc: 0 },
+      'Smart Watch': { prod: 0, proc: 0 },
+      'DashCam': { prod: 0, proc: 0 },
+      'Power Bank': { prod: 0, proc: 0 }
+    }
+  };
+  for (const r of activeRows) {
+    totals.prod += num(r.prodValue);
+    totals.proc += num(r.processValue);
+    totals.rmd += num(r.rmdValue);
+    if (totals.byCat[r.category]) {
+      totals.byCat[r.category].prod += num(r.prodValue);
+      totals.byCat[r.category].proc += num(r.processValue);
+    }
+  }
+  // Charging Case uses Earbuds Production Value + separate Charging Case Process Scrap Value
+  const ccExtra = num(snap?.chargingCaseProcessValue);
+  totals.byCat['Charging Case'].prod = totals.byCat['Earbuds'].prod;
+  if (ccExtra > 0 && totals.byCat['Charging Case'].proc === 0) {
+    totals.byCat['Charging Case'].proc = ccExtra;
+  }
+  return totals;
+}
+
+function recomputeCurrentSnapshotToReports() {
+  recomputeAllFromSnapshots();
+  saveLocalState();
+  renderAll();
+  toast('OS&D Monthly & Weekly Reports updated from snapshots.');
+}
+
+function recomputeAllFromSnapshots() {
+  const dates = Object.keys(state.snapshots).sort();
+  if (!dates.length) return;
+
+  // 1. Monthly Rollup (latest snapshot per monthLabel updates that month)
+  const byMonth = {};
+  for (const d of dates) {
+    const snap = state.snapshots[d];
+    const mLbl = snap.monthLabel || inferMonthLabel(d);
+    byMonth[mLbl] = snap; // chronological overwrite -> latest MTD snapshot in month
+  }
+
+  for (const [mLbl, snap] of Object.entries(byMonth)) {
+    const t = getSnapshotTotals(snap);
+    if (!state.osReport.months.includes(mLbl)) state.osReport.months.push(mLbl);
+    if (!state.osReport.lossMonths.includes(mLbl)) state.osReport.lossMonths.push(mLbl);
+    state.osReport.periodData[mLbl] = { prod: t.prod, proc: t.proc };
+
+    // Loss Report Product %
+    const ebProd = t.byCat['Earbuds'].prod;
+    for (const prodName of ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank']) {
+      const denom = prodName === 'Charging Case' ? ebProd : t.byCat[prodName].prod;
+      const numer = t.byCat[prodName].proc;
+      if (denom > 0 && numer >= 0) {
+        state.osReport.lossData[prodName][mLbl] = Number(((numer / denom) * 100).toFixed(2));
+      }
+    }
+    if (t.prod > 0) {
+      state.osReport.lossData['Overall'][mLbl] = Number(((t.proc / t.prod) * 100).toFixed(2));
+    }
+  }
+}
+
+function commitAllWeeklyRollups() {
+  const dates = Object.keys(state.snapshots).sort();
+  if (!dates.length) return toast('No daily snapshots available.');
+
+  // Group latest snapshot per weekLabel
+  const weekOrder = [];
+  const weekLatest = {};
+  for (const d of dates) {
+    const s = state.snapshots[d];
+    const w = s.weekLabel || inferFiscalWeek(d);
+    if (!weekLatest[w]) weekOrder.push(w);
+    weekLatest[w] = s;
+  }
+
+  let prevSnap = null;
+  for (const w of weekOrder) {
+    const curSnap = weekLatest[w];
+    const curT = getSnapshotTotals(curSnap);
+    let wkProd = curT.prod;
+    let wkProc = curT.proc;
+
+    if (curSnap.mode === 'MTD' && prevSnap && prevSnap.monthLabel === curSnap.monthLabel) {
+      const prevT = getSnapshotTotals(prevSnap);
+      wkProd = Math.max(0, curT.prod - prevT.prod);
+      wkProc = Math.max(0, curT.proc - prevT.proc);
+    }
+
+    if (!state.osReport.weeks.includes(w)) state.osReport.weeks.push(w);
+    state.osReport.periodData[w] = { prod: wkProd, proc: wkProc };
+    prevSnap = curSnap;
+  }
+
+  saveLocalState();
+  renderAll();
+  toast(`Committed ${weekOrder.length} week(s) into OS&D Scrap Matrix.`);
+}
+
+// ===================== RENDERING =====================
+function renderAll() {
+  document.getElementById('verifiedUntilInput').value = state.verifiedUntil || '';
+  renderSnapshotSelect();
+  renderKpis();
+  renderModelTable();
+  renderScrapMatrix();
+  renderLossReport();
+  renderDailySnapshotTable();
+  renderOdmSummary();
+}
+
+function renderSnapshotSelect() {
+  const sel = document.getElementById('snapshotSelect');
+  const dates = Object.keys(state.snapshots).sort().reverse();
+  if (!dates.length) {
+    sel.innerHTML = '<option value="">-- No Snapshots Yet --</option>';
+    return;
+  }
+  if (!state.activeSnapshotDate || !state.snapshots[state.activeSnapshotDate]) {
+    state.activeSnapshotDate = dates[0];
+  }
+  sel.innerHTML = dates.map(d => {
+    const s = state.snapshots[d];
+    return `<option value="${d}" ${d === state.activeSnapshotDate ? 'selected' : ''}>${d} (${s.monthLabel} / ${s.weekLabel}) - ${s.rows.length} models</option>`;
+  }).join('');
+}
+
+function renderKpis() {
+  const snap = state.snapshots[state.activeSnapshotDate];
+  const t = getSnapshotTotals(snap);
+  const procPct = t.prod > 0 ? (t.proc / t.prod) * 100 : 0;
+  const rmdPct = t.prod > 0 ? (t.rmd / t.prod) * 100 : 0;
+  const ccPct = t.byCat['Earbuds'].prod > 0 ? (t.byCat['Charging Case'].proc / t.byCat['Earbuds'].prod) * 100 : 0;
+
+  document.getElementById('kpiCards').innerHTML = `
+    <div class="card"><div class="lbl">Production Value</div><div class="val">₹${fmtINR(t.prod)}</div><div class="sub">${snap ? snap.date + ' (' + snap.monthLabel + ')' : 'No active snapshot'}</div></div>
+    <div class="card"><div class="lbl">Process Scrap Value</div><div class="val" style="color:var(--amber)">₹${fmtINR(t.proc)}</div><div class="sub">Process %: <b>${procPct.toFixed(2)}%</b></div></div>
+    <div class="card"><div class="lbl">RMD Scrap Value</div><div class="val" style="color:var(--purple)">₹${fmtINR(t.rmd)}</div><div class="sub">RMD %: <b>${rmdPct.toFixed(2)}%</b></div></div>
+    <div class="card"><div class="lbl">Total Rejection Value</div><div class="val" style="color:var(--red)">₹${fmtINR(t.proc + t.rmd)}</div><div class="sub">Overall %: <b>${(procPct + rmdPct).toFixed(2)}%</b></div></div>
+    <div class="card"><div class="lbl">Charging Case Scrap</div><div class="val" style="color:var(--accent)">₹${fmtINR(t.byCat['Charging Case'].proc)}</div><div class="sub">vs Earbuds Prod: <b>${ccPct.toFixed(2)}%</b></div></div>
+  `;
+}
+
+function renderModelTable() {
+  const snap = state.snapshots[state.activeSnapshotDate];
+  const tbody = document.getElementById('modelTableBody');
+  const odmSel = document.getElementById('filterOdm');
+  if (!snap) {
+    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;color:var(--muted);padding:24px;">Upload an Excel/.eml/Image or run Auto-Mail Sync to load model data.</td></tr>';
+    return;
+  }
+
+  const odms = [...new Set(snap.rows.map(r => r.odm).filter(Boolean))].sort();
+  const curOdm = odmSel.value;
+  odmSel.innerHTML = '<option value="">All ODMs</option>' + odms.map(o => `<option ${o === curOdm ? 'selected' : ''}>${o}</option>`).join('');
+
+  const q = document.getElementById('searchModel').value.toLowerCase();
+  const fCat = document.getElementById('filterCategory').value;
+  const fStatus = document.getElementById('filterStatus').value;
+  const onlyNZ = document.getElementById('onlyNonZero').checked;
+
+  const filtered = snap.rows.filter(r => {
+    if (q && !(`${r.model} ${r.odm} ${r.group}`.toLowerCase().includes(q))) return false;
+    if (fCat && r.category !== fCat) return false;
+    if (curOdm && r.odm !== curOdm) return false;
+    if (fStatus && r.status !== fStatus) return false;
+    if (onlyNZ && r.totalRejValue === 0 && r.prodValue === 0) return false;
+    return true;
+  });
+
+  tbody.innerHTML = filtered.map(r => {
+    const pv = num(r.prodValue);
+    const procPct = pv > 0 ? (r.processValue / pv) * 100 : 0;
+    const rmdPct = pv > 0 ? (r.rmdValue / pv) * 100 : 0;
+    const ovPct = procPct + rmdPct;
+    const cls = ovPct > 2 ? 'bad' : (ovPct > 0.5 ? 'warn' : 'ok');
+    return `
+      <tr>
+        <td class="sticky-col left">${esc(r.model)}</td>
+        <td>
+          <select onchange="updateRowField('${escAttr(r.id)}','status',this.value)">
+            ${['Active','Hold','Excluded'].map(s => `<option ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </td>
+        <td>
+          <select class="cat-select" onchange="updateRowField('${escAttr(r.id)}','category',this.value)">
+            ${PRODUCTS.map(p => `<option ${r.category === p ? 'selected' : ''}>${p}</option>`).join('')}
+          </select>
+        </td>
+        <td><input class="num-input" type="number" step="0.1" value="${r.processValue}" onchange="updateRowField('${escAttr(r.id)}','processValue',num(this.value))" /></td>
+        <td><input class="num-input" type="number" step="0.1" value="${r.rmdValue}" onchange="updateRowField('${escAttr(r.id)}','rmdValue',num(this.value))" /></td>
+        <td>${fmtINR(r.processValue + r.rmdValue)}</td>
+        <td>${fmtINR(r.prodQty)}</td>
+        <td>${fmtINR(r.prodValue)}</td>
+        <td>${fmtDec(r.unitPrice)}</td>
+        <td><span class="pill ${cls}">${ovPct.toFixed(2)}%</span></td>
+        <td>${procPct.toFixed(2)}%</td>
+        <td>${rmdPct.toFixed(2)}%</td>
+        <td>
+          <select onchange="updateRowField('${escAttr(r.id)}','processReason',this.value)">
+            ${PROCESS_REASONS.map(x => `<option ${r.processReason === x ? 'selected' : ''}>${x}</option>`).join('')}
+          </select>
+        </td>
+        <td>
+          <select onchange="updateRowField('${escAttr(r.id)}','rmdCause',this.value)">
+            ${RMD_CAUSES.map(x => `<option ${r.rmdCause === x ? 'selected' : ''}>${x}</option>`).join('')}
+          </select>
+        </td>
+        <td>
+          <select onchange="updateRowField('${escAttr(r.id)}','detectable',this.value)">
+            ${DETECT_OPTS.map(x => `<option ${r.detectable === x ? 'selected' : ''}>${x}</option>`).join('')}
+          </select>
+        </td>
+        <td><input type="text" value="${escAttr(r.remark)}" onchange="updateRowField('${escAttr(r.id)}','remark',this.value)" style="width:130px;" /></td>
+        <td class="left">${esc(r.odm)}</td>
+        <td class="left">${esc(r.group)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateRowField(rowId, field, value) {
+  const snap = state.snapshots[state.activeSnapshotDate];
+  if (!snap) return;
+  const row = snap.rows.find(r => r.id === rowId);
+  if (!row) return;
+  row[field] = value;
+  if (field === 'processValue' || field === 'rmdValue') {
+    row.totalRejValue = num(row.processValue) + num(row.rmdValue);
+  }
+  saveLocalState();
+  renderKpis();
+  renderOdmSummary();
+}
+
+function renderScrapMatrix() {
+  const tbl = document.getElementById('scrapMatrixTable');
+  const { months, weeks, fy2526, periodData } = state.osReport;
+
+  // Dynamic FY26-27 sum from Apr~2026 onwards
+  const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
+  let fy2627Prod = 0, fy2627Proc = 0;
+  fy2627Months.forEach(m => {
+    const d = periodData[m];
+    if (d) { fy2627Prod += num(d.prod); fy2627Proc += num(d.proc); }
+  });
+
+  const cols = [
+    { key: 'YY~2025~2026', label: 'YY~2025~2026', data: fy2526, readonly: true },
+    { key: 'YY~2026~2027', label: 'YY~2026~2027', data: { prod: fy2627Prod, proc: fy2627Proc }, readonly: true },
+    ...months.map(m => ({ key: m, label: m, data: periodData[m] || { prod: 0, proc: 0 } })),
+    ...weeks.map(w => ({ key: w, label: w, data: periodData[w] || { prod: 0, proc: 0 } }))
+  ];
+
+  const pct = (d) => num(d.prod) > 0 ? ((num(d.proc) / num(d.prod)) * 100).toFixed(2) + '%' : '';
+
+  tbl.innerHTML = `
+    <thead>
+      <tr>
+        <th class="sticky-col left">Index</th>
+        ${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="sticky-col left">Production Value</td>
+        ${cols.map(c => c.readonly
+          ? `<td><b>${fmtINR(c.data.prod)}</b></td>`
+          : `<td><input class="num-input" type="number" value="${Math.round(num(c.data.prod))}" onchange="editPeriodCell('${escAttr(c.key)}','prod',num(this.value))" /></td>`
+        ).join('')}
+      </tr>
+      <tr>
+        <td class="sticky-col left">Process value INR</td>
+        ${cols.map(c => c.readonly
+          ? `<td><b>${fmtINR(c.data.proc)}</b></td>`
+          : `<td><input class="num-input" type="number" value="${Math.round(num(c.data.proc))}" onchange="editPeriodCell('${escAttr(c.key)}','proc',num(this.value))" /></td>`
+        ).join('')}
+      </tr>
+      <tr>
+        <td class="sticky-col left">Scrap rate %</td>
+        ${cols.map(c => `<td><b>${pct(c.data)}</b></td>`).join('')}
+      </tr>
+    </tbody>
+  `;
+}
+
+function editPeriodCell(key, field, val) {
+  if (!state.osReport.periodData[key]) state.osReport.periodData[key] = { prod: 0, proc: 0 };
+  state.osReport.periodData[key][field] = val;
+  saveLocalState();
+  renderScrapMatrix();
+}
+
+function addCustomPeriodColumn() {
+  const name = document.getElementById('newPeriodColName').value.trim();
+  const type = document.getElementById('newPeriodType').value;
+  if (!name) return;
+  if (type === 'week' && !state.osReport.weeks.includes(name)) state.osReport.weeks.push(name);
+  if (type === 'month' && !state.osReport.months.includes(name)) state.osReport.months.push(name);
+  if (!state.osReport.periodData[name]) state.osReport.periodData[name] = { prod: 0, proc: 0 };
+  document.getElementById('newPeriodColName').value = '';
+  saveLocalState();
+  renderScrapMatrix();
+}
+
+function renderLossReport() {
+  const tbl = document.getElementById('lossReportTable');
+  const { lossMonths, lossData } = state.osReport;
+  const rows = ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank', 'Overall'];
+
+  tbl.innerHTML = `
+    <thead>
+      <tr>
+        <th class="sticky-col left">Product</th>
+        ${lossMonths.map(m => `<th>${esc(m)}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.map(prod => `
+        <tr>
+          <td class="sticky-col left">${prod}</td>
+          ${lossMonths.map(m => {
+            const v = lossData[prod]?.[m];
+            return `<td><input class="num-input" style="width:72px;" type="number" step="0.01" value="${v ?? ''}" placeholder="-" onchange="editLossCell('${prod}','${escAttr(m)}',this.value)" /></td>`;
+          }).join('')}
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+}
+
+function editLossCell(prod, m, val) {
+  if (!state.osReport.lossData[prod]) state.osReport.lossData[prod] = {};
+  state.osReport.lossData[prod][m] = val === '' ? undefined : num(val);
+  saveLocalState();
+}
+
+function recalcLossReportFromSnapshots() {
+  recomputeAllFromSnapshots();
+  saveLocalState();
+  renderLossReport();
+  toast('Loss Report refreshed from monthly snapshots.');
+}
+
+function renderDailySnapshotTable() {
+  const tbody = document.getElementById('dailySnapshotBody');
+  const dates = Object.keys(state.snapshots).sort().reverse();
+  if (!dates.length) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:20px;">No snapshots yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = dates.map(d => {
+    const s = state.snapshots[d];
+    const t = getSnapshotTotals(s);
+    const ebProd = t.byCat['Earbuds'].prod;
+    const ccProc = num(s.chargingCaseProcessValue);
+    const ccPct = ebProd > 0 ? ((ccProc / ebProd) * 100).toFixed(2) + '%' : '0.00%';
+    return `
+      <tr>
+        <td class="left"><b>${d}</b></td>
+        <td><input type="text" value="${escAttr(s.monthLabel)}" style="width:75px;" onchange="updateSnapMeta('${d}','monthLabel',this.value)" /></td>
+        <td><input type="text" value="${escAttr(s.weekLabel)}" style="width:65px;" onchange="updateSnapMeta('${d}','weekLabel',this.value)" /></td>
+        <td>
+          <select onchange="updateSnapMeta('${d}','mode',this.value)">
+            <option value="MTD" ${s.mode === 'MTD' ? 'selected' : ''}>MTD Cumulative</option>
+            <option value="Daily" ${s.mode === 'Daily' ? 'selected' : ''}>Daily / Weekly Direct</option>
+          </select>
+        </td>
+        <td>₹${fmtINR(t.prod)}</td>
+        <td>₹${fmtINR(t.proc)}</td>
+        <td>₹${fmtINR(t.rmd)}</td>
+        <td>₹${fmtINR(ebProd)}</td>
+        <td><input class="num-input" type="number" step="0.1" value="${ccProc}" onchange="updateSnapMeta('${d}','chargingCaseProcessValue',num(this.value))" /></td>
+        <td><b>${ccPct}</b></td>
+        <td class="left" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${esc(s.filename || '')}</td>
+        <td><button class="danger" onclick="deleteSnapshot('${d}')">Del</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateSnapMeta(d, field, val) {
+  if (!state.snapshots[d]) return;
+  state.snapshots[d][field] = val;
+  recomputeAllFromSnapshots();
+  saveLocalState();
+  renderAll();
+}
+
+function deleteSnapshot(d) {
+  if (!confirm(`Delete snapshot ${d}?`)) return;
+  delete state.snapshots[d];
+  if (state.activeSnapshotDate === d) state.activeSnapshotDate = '';
+  saveLocalState();
+  renderAll();
+}
+
+function renderOdmSummary() {
+  const snap = state.snapshots[state.activeSnapshotDate];
+  const odmBody = document.getElementById('odmSummaryBody');
+  const topBody = document.getElementById('topLossBody');
+  if (!snap) { odmBody.innerHTML = ''; topBody.innerHTML = ''; return; }
+
+  const active = snap.rows.filter(r => r.status === 'Active' && r.category !== 'Exclude');
+  const byOdm = {};
+  for (const r of active) {
+    const k = r.odm || 'Unassigned';
+    if (!byOdm[k]) byOdm[k] = { count: 0, prod: 0, proc: 0, rmd: 0 };
+    byOdm[k].count++;
+    byOdm[k].prod += num(r.prodValue);
+    byOdm[k].proc += num(r.processValue);
+    byOdm[k].rmd += num(r.rmdValue);
+  }
+  const odmRows = Object.entries(byOdm).sort((a, b) => (b[1].proc + b[1].rmd) - (a[1].proc + a[1].rmd));
+  odmBody.innerHTML = odmRows.map(([odm, d]) => {
+    const pPct = d.prod > 0 ? (d.proc / d.prod) * 100 : 0;
+    const rPct = d.prod > 0 ? (d.rmd / d.prod) * 100 : 0;
+    return `<tr>
+      <td class="left"><b>${esc(odm)}</b></td><td>${d.count}</td>
+      <td>${fmtINR(d.prod)}</td><td>${fmtINR(d.proc)}</td><td>${fmtINR(d.rmd)}</td><td>${fmtINR(d.proc + d.rmd)}</td>
+      <td>${pPct.toFixed(2)}%</td><td>${rPct.toFixed(2)}%</td><td><b>${(pPct + rPct).toFixed(2)}%</b></td>
+    </tr>`;
+  }).join('');
+
+  const top15 = [...active].sort((a, b) => (b.processValue + b.rmdValue) - (a.processValue + a.rmdValue)).slice(0, 15);
+  topBody.innerHTML = top15.map(r => {
+    const ov = r.prodValue > 0 ? ((r.processValue + r.rmdValue) / r.prodValue) * 100 : 0;
+    return `<tr>
+      <td class="left">${esc(r.model)}</td><td class="left">${esc(r.category)}</td><td class="left">${esc(r.odm)}</td>
+      <td>${fmtINR(r.prodValue)}</td><td>${fmtINR(r.processValue)}</td><td>${fmtINR(r.rmdValue)}</td>
+      <td><b>${fmtINR(r.processValue + r.rmdValue)}</b></td><td>${ov.toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== ACTIONS & EXPORTS =====================
+function saveKnowledgeBase() {
+  const snap = state.snapshots[state.activeSnapshotDate];
+  if (!snap) return toast('No active snapshot.');
+  let count = 0;
+  for (const r of snap.rows) {
+    if (r.model && r.category) {
+      state.kb[r.model.toLowerCase()] = { category: r.category, odm: r.odm, group: r.group };
+      count++;
+    }
+  }
+  saveLocalState();
+  pushToCloud(true);
+  toast(`Knowledge Base saved (${count} model mappings).`);
+}
+
+function saveVerifiedLock() {
+  state.verifiedUntil = document.getElementById('verifiedUntilInput').value || '';
+  saveLocalState();
+  pushToCloud(true);
+  toast(state.verifiedUntil ? `Locked auto-mail sync up to ${state.verifiedUntil}.` : 'Verified lock cleared.');
+}
+
+function createEmptyDailySnapshot() {
+  const d = prompt('Enter Snapshot Date (YYYY-MM-DD):', new Date().toISOString().slice(0, 10));
+  if (!d) return;
+  if (!state.snapshots[d]) {
+    state.snapshots[d] = {
+      date: d, monthLabel: inferMonthLabel(d), weekLabel: inferFiscalWeek(d),
+      mode: 'MTD', chargingCaseProcessValue: 0, filename: 'Manual Entry', rows: []
+    };
+  }
+  state.activeSnapshotDate = d;
+  saveLocalState();
+  renderAll();
+}
+
+function onSnapshotChange() {
+  state.activeSnapshotDate = document.getElementById('snapshotSelect').value;
+  saveLocalState();
+  renderKpis();
+  renderModelTable();
+  renderOdmSummary();
+}
+
+function exportAllToXlsx() {
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Process Scrap Rate %
+  const { months, weeks, fy2526, periodData, lossMonths, lossData } = state.osReport;
+  const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
+  let fy2627Prod = 0, fy2627Proc = 0;
+  fy2627Months.forEach(m => { const d = periodData[m]; if (d) { fy2627Prod += num(d.prod); fy2627Proc += num(d.proc); } });
+
+  const allCols = ['YY~2025~2026', 'YY~2026~2027', ...months, ...weeks];
+  const getColVal = (k) => k === 'YY~2025~2026' ? fy2526 : k === 'YY~2026~2027' ? { prod: fy2627Prod, proc: fy2627Proc } : (periodData[k] || { prod: 0, proc: 0 });
+  const sheet1AOA = [
+    ['Process Scrap Rate %'],
+    ['Index', ...allCols],
+    ['Production Value', ...allCols.map(k => Math.round(num(getColVal(k).prod)))],
+    ['Process value INR', ...allCols.map(k => Math.round(num(getColVal(k).proc)))],
+    ['Scrap rate %', ...allCols.map(k => { const d = getColVal(k); return d.prod > 0 ? Number(((d.proc / d.prod) * 100).toFixed(2)) + '%' : ''; })],
+    [],
+    ['Loss Report'],
+    ['Product', ...lossMonths],
+    ...['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank', 'Overall'].map(p => [
+      p, ...lossMonths.map(m => lossData[p]?.[m] !== undefined ? lossData[p][m] + '%' : '')
+    ])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet1AOA), 'OS&D Report');
+
+  // Sheet 2: Active Snapshot Model Wise
+  const snap = state.snapshots[state.activeSnapshotDate];
+  if (snap) {
+    const modelData = snap.rows.map(r => ({
+      Date: snap.date,
+      Model: r.model,
+      Product: r.category,
+      Status: r.status,
+      'Process Value INR': r.processValue,
+      'RMD Value INR': r.rmdValue,
+      'Ttl Rej Value INR': r.processValue + r.rmdValue,
+      'Ttl Prod Qty': r.prodQty,
+      'Ttl Prod Value INR': r.prodValue,
+      'Unit Price': r.unitPrice,
+      'Process Reason': r.processReason,
+      'RMD Cause': r.rmdCause,
+      Detectable: r.detectable,
+      Remark: r.remark,
+      'ODM Name': r.odm,
+      'Group Name': r.group
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(modelData), 'Model Wise Analysis');
+  }
+
+  XLSX.writeFile(wb, `OS&D_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  toast('Exported OS&D Report .xlsx');
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function openSettings() {
+  document.getElementById('cfgCloudUrl').value = settings.cloudUrl;
+  document.getElementById('cfgAccessPin').value = settings.accessPin;
+  document.getElementById('cfgGeminiKey').value = settings.geminiKey;
+  document.getElementById('cfgDefaultDate').value = settings.defaultDate;
+  document.getElementById('settingsModal').classList.add('open');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function saveSettings() {
+  settings.cloudUrl = document.getElementById('cfgCloudUrl').value.trim();
+  settings.accessPin = document.getElementById('cfgAccessPin').value.trim();
+  settings.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+  settings.defaultDate = document.getElementById('cfgDefaultDate').value || settings.defaultDate;
+  localStorage.setItem('osd_cloud_url', settings.cloudUrl);
+  localStorage.setItem('osd_access_pin', settings.accessPin);
+  localStorage.setItem('osd_gemini_key', settings.geminiKey);
+  closeSettings();
+  toast('Settings saved locally.');
+}
+
+function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// ===================== BOOTSTRAP =====================
+window.addEventListener('DOMContentLoaded', async () => {
+  document.getElementById('cfgDefaultDate').value = settings.defaultDate;
+  const saved = await loadLocalState();
+  if (saved) {
+    state = { ...state, ...saved, osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(saved.osReport || {}) } };
+  }
+  renderAll();
+  if (settings.cloudUrl && settings.accessPin) {
+    await pullFromCloud(true);
+  } else {
+    document.getElementById('syncStatusText').textContent = 'Local Mode (Configure Cloud URL in Settings)';
+  }
+  await syncFromFeed(false);
+});
+</script>
+</body>
+</html>
