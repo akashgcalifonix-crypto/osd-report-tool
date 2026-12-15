@@ -1,0 +1,52 @@
+name: Fetch OS&D Daily Process & RMD Mail
+
+on:
+  schedule:
+    - cron: '0 13 * * *'   # 18:30 IST
+    - cron: '0 16 * * *'   # 21:30 IST
+  workflow_dispatch:
+
+concurrency:
+  group: osd-mail-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-mail:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch and parse OS&D emails
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_SENDER_FILTER: ${{ secrets.MAIL_SENDER_FILTER }}
+          MAIL_SUBJECT_FILTER: ${{ secrets.MAIL_SUBJECT_FILTER }}
+        run: python scripts/fetch_email_osd.py
+
+      - name: Commit updated feed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/osd_feed.json
+          if git diff --staged --quiet; then
+            echo "No new OS&D data to commit."
+          else
+            git pull --rebase origin main
+            git commit -m "chore: auto-fetch OS&D Process/RMD daily feed"
+            git push origin main
+          fi
