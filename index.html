@@ -55,6 +55,7 @@
       font-weight: 600;
     }
     button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.primary { background: #0284c7; border-color: #0ea5e9; }
     button.success { background: #15803d; border-color: #22c55e; }
     button.warn { background: #b45309; border-color: #f59e0b; }
@@ -152,7 +153,7 @@
 <header>
   <div class="brand">
     <h1>OS&amp;D Process &amp; RMD Report Tool</h1>
-    <small id="syncStatusText">Initializing local DB &amp; feed...</small>
+    <small id="syncStatusText">Initializing local DB &amp; feed... (Auto-Sync: 10 AM – 1 PM IST)</small>
   </div>
   <div class="toolbar">
     <label title="Lock auto-mail sync up to this date so saved/edited work is never overwritten">
@@ -160,7 +161,8 @@
       <input type="date" id="verifiedUntilInput" />
     </label>
     <button onclick="saveVerifiedLock()">Lock Date</button>
-    <button onclick="syncFromFeed(true)">Auto-Mail Sync</button>
+    <button onclick="syncFromFeed(true, Boolean(settings.ghToken))">Refresh Feed</button>
+    <button class="primary" id="btnFetchMailNow" onclick="triggerFetchMailNow()">Fetch Mail Now</button>
     <button class="primary" onclick="pullFromCloud()">Pull Cloud</button>
     <button class="success" onclick="pushToCloud()">Push Cloud</button>
     <button onclick="saveKnowledgeBase()">Save KB</button>
@@ -311,7 +313,7 @@
         <div>
           <b>Daily Snapshots → Weekly Delta Calculator</b>
           <div style="color:var(--muted); font-size:11px;">
-            Each daily email contains Month-to-Date (MTD) cumulative figures. Assign each snapshot's Fiscal Week (e.g. <code>Wk36</code>, <code>Wk37</code>) and enter <b>Charging Case Process Scrap Value (INR)</b>; click <b>Commit Week to OS&amp;D</b> to compute Weekly delta = (End of Week MTD − Prior Week End MTD).
+            Each daily email contains Month-to-Date (MTD) cumulative figures. Assign each snapshot's Fiscal Week (e.g. <code>Wk36</code>, <code>Wk37</code>) and enter <b>Charging Case Process Scrap Value (INR)</b>; click <b>Commit All Weeks → OS&amp;D Matrix</b> to compute Weekly delta = (End of Week MTD − Prior Week End MTD).
           </div>
         </div>
         <button class="success" onclick="commitAllWeeklyRollups()">Commit All Weeks → OS&amp;D Matrix</button>
@@ -389,13 +391,22 @@
 <!-- Settings Modal -->
 <div class="modal-backdrop" id="settingsModal">
   <div class="modal">
-    <h3>Cloud Sync &amp; AI OCR Settings</h3>
+    <h3>Cloud Sync, GitHub Fetch &amp; AI OCR Settings</h3>
     <div class="form-grid">
       <label>Google Apps Script Web App URL (CLOUD_API_URL)
         <input type="text" id="cfgCloudUrl" placeholder="https://script.google.com/macros/s/.../exec" />
       </label>
       <label>4-Digit ACCESS_PIN
         <input type="password" id="cfgAccessPin" placeholder="1234" />
+      </label>
+      <label>GitHub Username / Owner (for Fetch Mail Now)
+        <input type="text" id="cfgGhOwner" placeholder="akashgcalifonix-crypto" />
+      </label>
+      <label>GitHub Repo Name
+        <input type="text" id="cfgGhRepo" placeholder="osd-report-tool" />
+      </label>
+      <label>GitHub PAT (Fine-grained Token: Actions R/W + Contents Read)
+        <input type="password" id="cfgGhToken" placeholder="github_pat_... (stored locally only)" />
       </label>
       <label>Optional Gemini API Key (for Screenshot Vision Parsing)
         <input type="password" id="cfgGeminiKey" placeholder="AIza... (stored locally only)" />
@@ -509,8 +520,8 @@ const BASELINE_OS_REPORT = {
 let state = {
   verifiedUntil: '',
   activeSnapshotDate: '',
-  snapshots: {}, // date -> { date, monthLabel, weekLabel, mode:'MTD'|'Daily', chargingCaseProcessValue, rows:[] }
-  kb: {},        // modelLower -> { category, odm, group }
+  snapshots: {},
+  kb: {},
   osReport: structuredClone(BASELINE_OS_REPORT),
   lastModified: ''
 };
@@ -519,6 +530,9 @@ let settings = {
   cloudUrl: localStorage.getItem('osd_cloud_url') || '',
   accessPin: localStorage.getItem('osd_access_pin') || '',
   geminiKey: localStorage.getItem('osd_gemini_key') || '',
+  ghOwner: localStorage.getItem('osd_gh_owner') || 'akashgcalifonix-crypto',
+  ghRepo: localStorage.getItem('osd_gh_repo') || '',
+  ghToken: localStorage.getItem('osd_gh_token') || '',
   defaultDate: new Date().toISOString().slice(0, 10)
 };
 
@@ -589,7 +603,6 @@ function inferCategory(model, group = '') {
 }
 
 function inferFiscalWeek(dateStr) {
-  // India FY starts April 1
   if (!dateStr) return 'Wk37';
   const d = new Date(dateStr + 'T00:00:00');
   if (isNaN(d)) return 'Wk37';
@@ -667,12 +680,30 @@ async function pullFromCloud(silent = false) {
   }
 }
 
-// ===================== AUTO-MAIL FEED SYNC =====================
-async function syncFromFeed(manual = false) {
+// ===================== AUTO-MAIL FEED SYNC & 1-CLICK FETCH =====================
+async function fetchLatestFeedJson(preferApi = false) {
+  if (preferApi && settings.ghOwner && settings.ghRepo && settings.ghToken) {
+    const apiRes = await fetch(
+      `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/contents/${FEED_URL}?ref=main`,
+      {
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${settings.ghToken}`,
+          Accept: 'application/vnd.github.raw+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      }
+    );
+    if (apiRes.ok) return await apiRes.json();
+  }
+  const res = await fetch(`${FEED_URL}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error('Feed not found');
+  return await res.json();
+}
+
+async function syncFromFeed(manual = false, preferApi = false) {
   try {
-    const res = await fetch(`${FEED_URL}?t=${Date.now()}`);
-    if (!res.ok) return;
-    const feed = await res.json();
+    const feed = await fetchLatestFeedJson(preferApi);
     const snaps = feed.snapshots || {};
     let added = 0;
 
@@ -681,7 +712,6 @@ async function syncFromFeed(manual = false) {
       const existing = state.snapshots[dateKey];
       if (existing && existing.fileHash === snap.fileHash && existing.rows?.length) continue;
 
-      // Preserve user edits if existing rows exist with matching id
       const prevMap = {};
       (existing?.rows || []).forEach(r => { prevMap[r.id] = r; });
 
@@ -720,14 +750,101 @@ async function syncFromFeed(manual = false) {
       await saveLocalState();
       recomputeAllFromSnapshots();
       renderAll();
-      if (manual) toast(`Auto-Mail Synced ${added} snapshot(s).`);
+      if (manual) toast(`Synced ${added} new mail snapshot(s).`);
     } else if (manual) {
-      toast('No new unverified mail snapshots found.');
+      toast('Feed checked — no new unverified mail snapshots.');
     }
   } catch (err) {
     if (manual) toast('Feed sync skipped/offline.');
   }
 }
+
+async function triggerFetchMailNow() {
+  if (!settings.ghOwner || !settings.ghRepo || !settings.ghToken) {
+    toast('Add GitHub Repo & PAT in Settings to trigger mail fetch from website.');
+    openSettings();
+    return;
+  }
+
+  const btn = document.getElementById('btnFetchMailNow');
+  const statusEl = document.getElementById('syncStatusText');
+  const headers = {
+    Authorization: `Bearer ${settings.ghToken}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Fetching Mail...';
+    statusEl.textContent = 'Triggering Gmail fetch workflow...';
+    const dispatchedAt = Date.now() - 5000;
+
+    const dispRes = await fetch(
+      `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/dispatches`,
+      { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) }
+    );
+    if (!dispRes.ok) {
+      const errTxt = await dispRes.text();
+      throw new Error(`Dispatch failed (${dispRes.status}): ${errTxt}`);
+    }
+
+    toast('Gmail fetch started — waiting for completion...');
+    let completed = false;
+    for (let i = 0; i < 24; i++) {
+      await new Promise(r => setTimeout(r, 4000));
+      statusEl.textContent = `Checking Gmail & parsing Excel... (${(i + 1) * 4}s)`;
+      const runsRes = await fetch(
+        `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/runs?per_page=1`,
+        { cache: 'no-store', headers }
+      );
+      if (!runsRes.ok) continue;
+      const runsJson = await runsRes.json();
+      const latest = runsJson.workflow_runs?.[0];
+      if (!latest) continue;
+      const createdMs = new Date(latest.created_at).getTime();
+      if (createdMs >= dispatchedAt && latest.status === 'completed') {
+        completed = true;
+        if (latest.conclusion !== 'success') {
+          throw new Error(`Workflow ended with status: ${latest.conclusion}`);
+        }
+        break;
+      }
+    }
+
+    await syncFromFeed(true, true);
+    if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
+    statusEl.textContent = completed
+      ? `Mail fetched & synced (${new Date().toLocaleTimeString()})`
+      : `Feed refreshed (${new Date().toLocaleTimeString()})`;
+  } catch (err) {
+    statusEl.textContent = 'Fetch Mail Error';
+    toast('Fetch Mail Error: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Fetch Mail Now';
+  }
+}
+
+function isWithinIstSyncWindow() {
+  const istParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(new Date());
+  const hr = parseInt(istParts.find(p => p.type === 'hour').value, 10);
+  const min = parseInt(istParts.find(p => p.type === 'minute').value, 10);
+  const totalMins = hr * 60 + min;
+  return totalMins >= 600 && totalMins <= 795; // 10:00 AM to 1:15 PM IST
+}
+
+// Auto-refresh website feed every 5 minutes during 10 AM - 1 PM IST if tab is open
+setInterval(() => {
+  if (isWithinIstSyncWindow()) {
+    syncFromFeed(false, Boolean(settings.ghToken));
+  }
+}, 5 * 60 * 1000);
 
 // ===================== EXCEL / .EML / OCR IMPORTS =====================
 function handleExcelUpload(e) {
@@ -747,7 +864,6 @@ async function ingestWorkbook(wb, filename) {
   let detectedMonth = '';
   let chargingCaseVal = 0;
 
-  // Check if it's an OS&D Report file vs Assembly Daily Process RMD file
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
     const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
@@ -853,7 +969,6 @@ function handleEmlUpload(e) {
   const reader = new FileReader();
   reader.onload = async (evt) => {
     const text = evt.target.result;
-    // Extract base64 xlsx attachment from .eml
     const match = text.match(/Content-Type:[^\n]*(?:spreadsheetml|ms-excel|octet-stream)[\s\S]*?Content-Transfer-Encoding:\s*base64\s+([\s\S]*?)\r?\n--/i);
     if (match && match[1]) {
       const b64 = match[1].replace(/\s+/g, '');
@@ -951,7 +1066,6 @@ function getSnapshotTotals(snap) {
       totals.byCat[r.category].proc += num(r.processValue);
     }
   }
-  // Charging Case uses Earbuds Production Value + separate Charging Case Process Scrap Value
   const ccExtra = num(snap?.chargingCaseProcessValue);
   totals.byCat['Charging Case'].prod = totals.byCat['Earbuds'].prod;
   if (ccExtra > 0 && totals.byCat['Charging Case'].proc === 0) {
@@ -967,16 +1081,20 @@ function recomputeCurrentSnapshotToReports() {
   toast('OS&D Monthly & Weekly Reports updated from snapshots.');
 }
 
+function autoRollupWeeksAndMonths() {
+  recomputeAllFromSnapshots();
+  commitAllWeeklyRollups();
+}
+
 function recomputeAllFromSnapshots() {
   const dates = Object.keys(state.snapshots).sort();
   if (!dates.length) return;
 
-  // 1. Monthly Rollup (latest snapshot per monthLabel updates that month)
   const byMonth = {};
   for (const d of dates) {
     const snap = state.snapshots[d];
     const mLbl = snap.monthLabel || inferMonthLabel(d);
-    byMonth[mLbl] = snap; // chronological overwrite -> latest MTD snapshot in month
+    byMonth[mLbl] = snap;
   }
 
   for (const [mLbl, snap] of Object.entries(byMonth)) {
@@ -985,7 +1103,6 @@ function recomputeAllFromSnapshots() {
     if (!state.osReport.lossMonths.includes(mLbl)) state.osReport.lossMonths.push(mLbl);
     state.osReport.periodData[mLbl] = { prod: t.prod, proc: t.proc };
 
-    // Loss Report Product %
     const ebProd = t.byCat['Earbuds'].prod;
     for (const prodName of ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank']) {
       const denom = prodName === 'Charging Case' ? ebProd : t.byCat[prodName].prod;
@@ -1004,7 +1121,6 @@ function commitAllWeeklyRollups() {
   const dates = Object.keys(state.snapshots).sort();
   if (!dates.length) return toast('No daily snapshots available.');
 
-  // Group latest snapshot per weekLabel
   const weekOrder = [];
   const weekLatest = {};
   for (const d of dates) {
@@ -1086,7 +1202,7 @@ function renderModelTable() {
   const tbody = document.getElementById('modelTableBody');
   const odmSel = document.getElementById('filterOdm');
   if (!snap) {
-    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;color:var(--muted);padding:24px;">Upload an Excel/.eml/Image or run Auto-Mail Sync to load model data.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;color:var(--muted);padding:24px;">Upload an Excel/.eml/Image or click Fetch Mail Now to load model data.</td></tr>';
     return;
   }
 
@@ -1177,7 +1293,6 @@ function renderScrapMatrix() {
   const tbl = document.getElementById('scrapMatrixTable');
   const { months, weeks, fy2526, periodData } = state.osReport;
 
-  // Dynamic FY26-27 sum from Apr~2026 onwards
   const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
   let fy2627Prod = 0, fy2627Proc = 0;
   fy2627Months.forEach(m => {
@@ -1421,7 +1536,6 @@ function onSnapshotChange() {
 function exportAllToXlsx() {
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Process Scrap Rate %
   const { months, weeks, fy2526, periodData, lossMonths, lossData } = state.osReport;
   const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
   let fy2627Prod = 0, fy2627Proc = 0;
@@ -1444,7 +1558,6 @@ function exportAllToXlsx() {
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet1AOA), 'OS&D Report');
 
-  // Sheet 2: Active Snapshot Model Wise
   const snap = state.snapshots[state.activeSnapshotDate];
   if (snap) {
     const modelData = snap.rows.map(r => ({
@@ -1482,18 +1595,29 @@ function switchTab(id, btn) {
 function openSettings() {
   document.getElementById('cfgCloudUrl').value = settings.cloudUrl;
   document.getElementById('cfgAccessPin').value = settings.accessPin;
+  document.getElementById('cfgGhOwner').value = settings.ghOwner;
+  document.getElementById('cfgGhRepo').value = settings.ghRepo;
+  document.getElementById('cfgGhToken').value = settings.ghToken;
   document.getElementById('cfgGeminiKey').value = settings.geminiKey;
   document.getElementById('cfgDefaultDate').value = settings.defaultDate;
   document.getElementById('settingsModal').classList.add('open');
 }
+
 function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+
 function saveSettings() {
   settings.cloudUrl = document.getElementById('cfgCloudUrl').value.trim();
   settings.accessPin = document.getElementById('cfgAccessPin').value.trim();
+  settings.ghOwner = document.getElementById('cfgGhOwner').value.trim() || 'akashgcalifonix-crypto';
+  settings.ghRepo = document.getElementById('cfgGhRepo').value.trim();
+  settings.ghToken = document.getElementById('cfgGhToken').value.trim();
   settings.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
   settings.defaultDate = document.getElementById('cfgDefaultDate').value || settings.defaultDate;
   localStorage.setItem('osd_cloud_url', settings.cloudUrl);
   localStorage.setItem('osd_access_pin', settings.accessPin);
+  localStorage.setItem('osd_gh_owner', settings.ghOwner);
+  localStorage.setItem('osd_gh_repo', settings.ghRepo);
+  localStorage.setItem('osd_gh_token', settings.ghToken);
   localStorage.setItem('osd_gemini_key', settings.geminiKey);
   closeSettings();
   toast('Settings saved locally.');
@@ -1515,7 +1639,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   } else {
     document.getElementById('syncStatusText').textContent = 'Local Mode (Configure Cloud URL in Settings)';
   }
-  await syncFromFeed(false);
+  await syncFromFeed(false, Boolean(settings.ghToken));
 });
 </script>
 </body>
