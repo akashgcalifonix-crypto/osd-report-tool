@@ -1,4 +1,3 @@
-
 import email
 import hashlib
 import imaplib
@@ -95,17 +94,14 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
     part_wise = []
     date_wise = []
 
-    print(f"Sheets in {filename}: {wb.sheetnames}")
-
     for sheet_name in wb.sheetnames:
         ws = wb[sheet_name]
         rows = list(ws.iter_rows(values_only=True))
         if not rows:
             continue
-
         s_low = sheet_name.lower().replace(" ", "")
 
-        # 1) DATE WISE SHEET
+        # 1) DATE WISE
         h_idx, headers = find_header_row(rows, ["date", "model", "process"])
         is_date_sheet = ("datewise" in s_low) or (
             h_idx is not None and any("process inr" in h.lower() for h in headers)
@@ -145,7 +141,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 })
             continue
 
-        # 2) PART WISE OS&D SHEET (Exact Floor=Product & Type=Material Type, Process Only)
+        # 2) PART WISE OS&D (Process Only)
         h_idx, headers = find_header_row(rows, ["material", "reject"])
         is_part_sheet = ("part" in s_low and "os" in s_low) or (h_idx is not None)
         if is_part_sheet and h_idx is not None:
@@ -155,11 +151,11 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_plant = col_index(hl, "plant")
             i_shift = col_index(hl, "shift")
             i_line = col_index(hl, "line")
-            i_floor = col_index(hl, "floor")  # Product (Earbuds, Charging Case, Headphone, etc.)
+            i_floor = col_index(hl, "floor")
             i_mat = col_index(hl, "material")
             i_mat_desc = col_index(hl, "material description", "description")
             i_model = col_index(hl, "model")
-            i_type = col_index(hl, "type")    # Material Type (PCBA, Battery, Speaker, etc.)
+            i_type = col_index(hl, "type")
             i_rej_type = col_index(hl, "rej type", "rejection type")
             i_price = col_index(hl, "price")
             i_rej_qty = col_index(hl, "reject qty", "rej qty")
@@ -213,7 +209,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 })
             continue
 
-        # 3) MODEL WISE SUMRY SHEET
+        # 3) MODEL WISE SUMRY (Model -> Family VLOOKUP master)
         h_idx, headers = find_header_row(rows, ["model", "unit price"])
         if h_idx is None:
             h_idx, headers = find_header_row(rows, ["model", "prod"])
@@ -247,6 +243,14 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
 
     if not model_summary and not part_wise and not date_wise:
         return None
+
+    # VLOOKUP Family Name from Model wise Sumry onto Part Wise & Date Wise
+    family_map = {m["model"].lower(): m["groupName"] for m in model_summary if m.get("groupName")}
+    for p in part_wise:
+        if not p["groupName"]:
+            p["groupName"] = family_map.get(p["model"].lower(), p["model"])
+    for d in date_wise:
+        d["groupName"] = family_map.get(d["model"].lower(), d["model"])
 
     if not month_label:
         month_label = mail_date_ist.strftime("%b~%y")
