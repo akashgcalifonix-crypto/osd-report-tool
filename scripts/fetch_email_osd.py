@@ -69,6 +69,54 @@ def parse_month_label(text):
     return f"{m.group(1)[:3].capitalize()}~{m.group(2)[-2:]}"
 
 
+def infer_product(floor_val, model, group=""):
+    f = to_str(floor_val).lower()
+    if any(k in f for k in ["earbud", "tws"]):
+        return "Earbuds"
+    if "headphone" in f:
+        return "Headphone"
+    if "watch" in f:
+        return "Smart Watch"
+    if "dashcam" in f:
+        return "DashCam"
+    if "power" in f:
+        return "Power Bank"
+    s = f"{model} {group}".lower()
+    if any(k in s for k in ["rockerz", "headphone"]):
+        return "Headphone"
+    if any(k in s for k in ["wave", "storm", "lunar", "cosmos", "watch"]):
+        return "Smart Watch"
+    if any(k in s for k in ["dashcam", "hive"]):
+        return "DashCam"
+    if any(k in s for k in ["pb ", "pb-", "power bank", "powerbank"]):
+        return "Power Bank"
+    return "Earbuds"
+
+
+def infer_cate(type_val, mat_desc):
+    t = to_str(type_val)
+    if t:
+        return t
+    d = to_str(mat_desc).lower()
+    if any(k in d for k in ["charging case", "c/case", "c-case", "case", "lid", "hinge"]):
+        return "Charging Case"
+    if any(k in d for k in ["pcba", "pcb", "board", "motherboard", "ic ", "chip"]):
+        return "PCBA"
+    if any(k in d for k in ["battery", "cell", "mah"]):
+        return "Battery"
+    if any(k in d for k in ["speaker", "driver", "receiver"]):
+        return "Speaker"
+    if any(k in d for k in ["mic", "microphone"]):
+        return "Mic"
+    if any(k in d for k in ["housing", "front", "back", "cover", "shell", "body", "bud"]):
+        return "Housing/Body"
+    if any(k in d for k in ["wire", "cable", "fpc", "antenna"]):
+        return "Wire/FPC"
+    if any(k in d for k in ["eartip", "box", "tray", "manual", "sticker", "usb"]):
+        return "Packaging/Acc"
+    return "Other"
+
+
 def find_header_row(rows, required_words):
     for idx, r in enumerate(rows[:25]):
         cells = [to_str(c).lower().replace("\n", " ") for c in r]
@@ -104,7 +152,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
 
         s_low = sheet_name.lower().replace(" ", "")
 
-        # 1) DATE WISE SHEET (Process + Prod only, no RMD)
+        # 1) DATE WISE SHEET
         h_idx, headers = find_header_row(rows, ["date", "model", "process"])
         is_date_sheet = ("datewise" in s_low) or (
             h_idx is not None and any("process inr" in h.lower() for h in headers)
@@ -144,7 +192,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 })
             continue
 
-        # 2) PART WISE OS&D SHEET (Process Only - Exclude RMD)
+        # 2) PART WISE OS&D SHEET (Process Only)
         h_idx, headers = find_header_row(rows, ["material", "reject"])
         is_part_sheet = ("part" in s_low and "os" in s_low) or (h_idx is not None)
         if is_part_sheet and h_idx is not None:
@@ -154,11 +202,11 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_plant = col_index(hl, "plant")
             i_shift = col_index(hl, "shift")
             i_line = col_index(hl, "line")
-            i_floor = col_index(hl, "floor")  # Product column
+            i_floor = col_index(hl, "floor")
             i_mat = col_index(hl, "material")
             i_mat_desc = col_index(hl, "material description", "description")
             i_model = col_index(hl, "model")
-            i_type = col_index(hl, "type")    # Cate column
+            i_type = col_index(hl, "type")
             i_rej_type = col_index(hl, "rej type", "rejection type")
             i_price = col_index(hl, "price")
             i_rej_qty = col_index(hl, "reject qty", "rej qty")
@@ -176,11 +224,14 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     continue
 
                 rej_type = to_str(r[i_rej_type]) if 0 <= i_rej_type < len(r) else ""
-                # Only keep Process rejections (exclude RMD etc.)
                 if rej_type and rej_type.lower() != "process":
                     continue
 
                 d_str = normalize_date(r[i_doc_date] if 0 <= i_doc_date < len(r) else "", snap_date)
+                mat_desc = to_str(r[i_mat_desc]) if 0 <= i_mat_desc < len(r) else ""
+                group = to_str(r[i_group]) if 0 <= i_group < len(r) else ""
+                raw_floor = to_str(r[i_floor]) if 0 <= i_floor < len(r) else ""
+                raw_type = to_str(r[i_type]) if 0 <= i_type < len(r) else ""
                 price = to_num(r[i_price] if 0 <= i_price < len(r) else 0)
                 rej_qty = to_num(r[i_rej_qty] if 0 <= i_rej_qty < len(r) else 0)
                 rej_val = to_num(r[i_rej_val] if 0 <= i_rej_val < len(r) else 0)
@@ -194,23 +245,24 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "plant": to_str(r[i_plant]) if 0 <= i_plant < len(r) else "",
                     "shift": to_str(r[i_shift]) if 0 <= i_shift < len(r) else "",
                     "lineNo": to_str(r[i_line]) if 0 <= i_line < len(r) else "",
-                    "product": to_str(r[i_floor]) if 0 <= i_floor < len(r) else "",
+                    "floor": raw_floor,
+                    "product": infer_product(raw_floor, model, group),
                     "material": mat,
-                    "materialDescription": to_str(r[i_mat_desc]) if 0 <= i_mat_desc < len(r) else "",
+                    "materialDescription": mat_desc,
                     "model": model or "(Model blank)",
-                    "cate": to_str(r[i_type]) if 0 <= i_type < len(r) else "",
+                    "cate": infer_cate(raw_type, mat_desc),
                     "rejType": rej_type or "Process",
                     "price": round(price, 2),
                     "rejectQty": rej_qty,
                     "rejectValue": round(rej_val, 2),
                     "remark": to_str(r[i_remark]) if 0 <= i_remark < len(r) else "(blank)",
                     "movementType": to_str(r[i_mov]) if 0 <= i_mov < len(r) else "",
-                    "groupName": to_str(r[i_group]) if 0 <= i_group < len(r) else "",
+                    "groupName": group,
                     "status": "Active",
                 })
             continue
 
-        # 3) MODEL WISE SUMRY SHEET (Production Value, Family Name, Unit Cost)
+        # 3) MODEL WISE SUMRY SHEET
         h_idx, headers = find_header_row(rows, ["model", "unit price"])
         if h_idx is None:
             h_idx, headers = find_header_row(rows, ["model", "prod"])
@@ -323,9 +375,7 @@ def main():
             mail_date_ist = datetime.now(IST)
 
         snap_date = mail_date_ist.strftime("%Y-%m-%d")
-        print(f"Matched [{snap_date}]: {subject}")
         if verified_until and snap_date <= verified_until:
-            print(f"  -> Skipped (<= verified_until {verified_until})")
             continue
 
         for part in msg.walk():
@@ -348,10 +398,7 @@ def main():
 
             snapshots[snap_date] = parsed
             updated += 1
-            print(
-                f"  -> Saved {snap_date}: ModelSumry={len(parsed['modelSummary'])}, "
-                f"PartWise(Process)={len(parsed['partWise'])}, DateWise={len(parsed['dateWise'])}"
-            )
+            print(f"Saved {snap_date}: ModelSumry={len(parsed['modelSummary'])}, PartWise={len(parsed['partWise'])}, DateWise={len(parsed['dateWise'])}")
 
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
