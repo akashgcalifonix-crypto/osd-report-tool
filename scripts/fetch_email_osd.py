@@ -5,7 +5,7 @@ import io
 import json
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.header import decode_header
 from email.utils import parsedate_to_datetime
 import openpyxl
@@ -39,20 +39,43 @@ def to_num(val):
         return 0.0
 
 
+def to_str(val):
+    if val is None:
+        return ""
+    return str(val).strip()
+
+
+def normalize_date(val, fallback_date=""):
+    if val is None or val == "":
+        return fallback_date
+    if isinstance(val, datetime):
+        return val.strftime("%Y-%m-%d")
+    if isinstance(val, date):
+        return val.strftime("%Y-%m-%d")
+    if isinstance(val, (int, float)) and 20000 < val < 80000:
+        dt = datetime(1899, 12, 30) + timedelta(days=float(val))
+        return dt.strftime("%Y-%m-%d")
+    s = str(val).strip().split(" ")[0]
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%d-%b-%Y", "%d-%b-%y", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return fallback_date
+
+
 def parse_month_label(text):
-    # Matches "Month -Dec-2026" or "December-2026"
     m = re.search(r"([A-Za-z]{3,9})[-_\s]+(20\d{2})", str(text or ""))
     if not m:
         return ""
-    mon = m.group(1)[:3].capitalize()
-    yr = m.group(2)[-2:]
-    return f"{mon}~{yr}"
+    return f"{m.group(1)[:3].capitalize()}~{m.group(2)[-2:]}"
 
 
-def classify_model(model, group=""):
-    s = f"{model} {group}".lower()
-    if any(k in s for k in ["charging case", "c-case", "case only"]):
+def classify_product(model, group="", mat_desc="", part_type=""):
+    desc_low = f"{mat_desc} {part_type}".lower()
+    if any(k in desc_low for k in ["charging case", "c/case", "c-case", "case"]):
         return "Charging Case"
+    s = f"{model} {group}".lower()
     if any(k in s for k in ["rockerz", "headphone"]):
         return "Headphone"
     if any(k in s for k in ["wave", "storm", "lunar", "cosmos", "smart watch", "watch"]):
@@ -61,18 +84,36 @@ def classify_model(model, group=""):
         return "DashCam"
     if any(k in s for k in ["pb ", "pb-", "power bank", "powerbank"]):
         return "Power Bank"
-    if any(k in s for k in ["ad-", "ad ", "nirvana", "hmd", "amazon", "airdopes", "atom", "primo", "immortal"]):
-        return "Earbuds"
     return "Earbuds"
+
+
+def find_header_row(rows, required_words):
+    for idx, r in enumerate(rows[:25]):
+        cells = [to_str(c).lower().replace("\n", " ") for c in r]
+        joined = " | ".join(cells)
+        if all(any(req in c for c in cells) for req in required_words):
+            return idx, [to_str(c).replace("\n", " ") for c in r]
+    return None, []
+
+
+def col_index(headers_lower, *candidates):
+    for cand in candidates:
+        for i, h in enumerate(headers_lower):
+            if cand in h:
+                return i
+    return -1
 
 
 def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
     snap_date = mail_date_ist.strftime("%Y-%m-%d")
     month_label = parse_month_label(subject) or parse_month_label(filename)
-    charging_case_proc_val = 0.0
-    all_rows = []
-    summary_data = {}
+
+    model_summary = []
+    part_wise = []
+    date_wise = []
+
+    print(f"Workbook sheets in {filename}: {wb.sheetnames}")
 
     for sheet_name in wb.sheetnames:
         ws = wb[sheet_name]
@@ -80,101 +121,182 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
         if not rows:
             continue
 
-        # Dedicated Charging Case sheet support (if sender includes one)
-        if "charging" in sheet_name.lower() or "case" in sheet_name.lower():
-            for r in rows:
-                joined = " ".join(str(c or "") for c in r).lower()
-                if "summary" in joined or "total" in joined:
-                    nums = [to_num(c) for c in r if isinstance(c, (int, float)) or (isinstance(c, str) and re.match(r"^[\d,.]+$", c.strip()))]
-                    if nums:
-                        charging_case_proc_val = max(charging_case_proc_val, nums[0])
+        s_low = sheet_name.lower().replace(" ", "")
+
+        # 1) DATE WISE SHEET
+        h_idx, headers = find_header_row(rows, ["date", "model", "process"])
+        is_date_sheet = ("datewise" in s_low) or (
+            h_idx is not None and any("process inr" in h.lower() or "rmd inr" in h.lower() for h in headers)
+        )
+        if is_date_sheet and h_idx is not None:
+            hl = [h.lower() for h in headers]
+            i_date = col_index(hl, "date")
+            i_model = col_index(hl, "model")
+            i_proc_inr = col_index(hl, "process inr", "process value")
+            i_proc_qty = col_index(hl, "process rej qty")
+            i_rmd_inr = col_index(hl, "rmd inr", "rmd value")
+            i_rmd_qty = col_index(hl, "rmd rej qty")
+            i_prod = col_index(hl, "prod")
+            i_unit = col_index(hl, "unit price", "unit cost")
+            i_ttl_val = col_index(hl, "ttl value", "total value")
+            i_ov_pct = col_index(hl, "over all", "overall")
+            i_p_pct = col_index(hl, "procees contri", "process contri")
+            i_r_pct = col_index(hl, "rmd contri")
+            i_pu_p = col_index(hl, "per unit scrap (process)", "per unit (process)")
+            i_pu_r = col_index(hl, "per unit scrap (rmd)", "per unit (rmd)")
+            i_ttl_pu = col_index(hl, "ttl scrap value", "ttl value on each")
+
+            for r_idx, r in enumerate(rows[h_idx + 1 :], start=h_idx + 2):
+                model = to_str(r[i_model]) if i_model >= 0 and i_model < len(r) else ""
+                if not model or model.lower() in ("total", "summary", "grand total"):
+                    continue
+                d_str = normalize_date(r[i_date] if i_date >= 0 and i_date < len(r) else "", snap_date)
+                proc_inr = to_num(r[i_proc_inr] if i_proc_inr >= 0 and i_proc_inr < len(r) else 0)
+                proc_qty = to_num(r[i_proc_qty] if i_proc_qty >= 0 and i_proc_qty < len(r) else 0)
+                rmd_inr = to_num(r[i_rmd_inr] if i_rmd_inr >= 0 and i_rmd_inr < len(r) else 0)
+                rmd_qty = to_num(r[i_rmd_qty] if i_rmd_qty >= 0 and i_rmd_qty < len(r) else 0)
+                prod_qty = to_num(r[i_prod] if i_prod >= 0 and i_prod < len(r) else 0)
+                unit_price = to_num(r[i_unit] if i_unit >= 0 and i_unit < len(r) else 0)
+                ttl_val = to_num(r[i_ttl_val] if i_ttl_val >= 0 and i_ttl_val < len(r) else 0)
+                if ttl_val == 0 and prod_qty > 0 and unit_price > 0:
+                    ttl_val = prod_qty * unit_price
+
+                date_wise.append({
+                    "id": f"{d_str}|{model}",
+                    "date": d_str,
+                    "model": model,
+                    "category": classify_product(model),
+                    "processInr": round(proc_inr, 2),
+                    "processRejQty": proc_qty,
+                    "rmdInr": round(rmd_inr, 2),
+                    "rmdRejQty": rmd_qty,
+                    "prod": prod_qty,
+                    "unitPrice": round(unit_price, 2),
+                    "ttlProdValue": round(ttl_val, 2),
+                    "overallPct": round(to_num(r[i_ov_pct] if i_ov_pct >= 0 and i_ov_pct < len(r) else 0), 4),
+                    "processContriPct": round(to_num(r[i_p_pct] if i_p_pct >= 0 and i_p_pct < len(r) else 0), 4),
+                    "rmdContriPct": round(to_num(r[i_r_pct] if i_r_pct >= 0 and i_r_pct < len(r) else 0), 4),
+                    "perUnitProcess": round(to_num(r[i_pu_p] if i_pu_p >= 0 and i_pu_p < len(r) else 0), 2),
+                    "perUnitRmd": round(to_num(r[i_pu_r] if i_pu_r >= 0 and i_pu_r < len(r) else 0), 2),
+                    "ttlPerUnit": round(to_num(r[i_ttl_pu] if i_ttl_pu >= 0 and i_ttl_pu < len(r) else 0), 2),
+                })
             continue
 
-        header_idx = None
-        for idx, r in enumerate(rows[:20]):
-            cells_lower = [str(c or "").strip().lower() for c in r]
-            if not month_label:
+        # 2) PART WISE OS&D SHEET
+        h_idx, headers = find_header_row(rows, ["material", "reject"])
+        is_part_sheet = ("part" in s_low and "os" in s_low) or (h_idx is not None)
+        if is_part_sheet and h_idx is not None:
+            hl = [h.lower() for h in headers]
+            i_doc_date = col_index(hl, "doc date", "date")
+            i_sloc = col_index(hl, "storage")
+            i_plant = col_index(hl, "plant")
+            i_shift = col_index(hl, "shift")
+            i_line = col_index(hl, "line")
+            i_floor = col_index(hl, "floor")
+            i_mat = col_index(hl, "material")
+            # find exact material description
+            i_mat_desc = col_index(hl, "material description", "description")
+            i_model = col_index(hl, "model")
+            i_type = col_index(hl, "type")
+            i_rej_type = col_index(hl, "rej type", "rejection type")
+            i_price = col_index(hl, "price")
+            i_rej_qty = col_index(hl, "reject qty", "rej qty")
+            i_rej_val = col_index(hl, "reject value", "rej value")
+            i_remark = col_index(hl, "remark")
+            i_mov = col_index(hl, "movement")
+            i_group = col_index(hl, "group")
+
+            for r_idx, r in enumerate(rows[h_idx + 1 :], start=h_idx + 2):
+                model = to_str(r[i_model]) if i_model >= 0 and i_model < len(r) else ""
+                mat = to_str(r[i_mat]) if i_mat >= 0 and i_mat < len(r) else ""
+                mat_desc = to_str(r[i_mat_desc]) if i_mat_desc >= 0 and i_mat_desc < len(r) else ""
+                if not model and not mat:
+                    continue
+                if model.lower() in ("total", "summary", "grand total"):
+                    continue
+
+                d_str = normalize_date(r[i_doc_date] if i_doc_date >= 0 and i_doc_date < len(r) else "", snap_date)
+                ptype = to_str(r[i_type]) if i_type >= 0 and i_type < len(r) else ""
+                rej_type = to_str(r[i_rej_type]) if i_rej_type >= 0 and i_rej_type < len(r) else ""
+                group = to_str(r[i_group]) if i_group >= 0 and i_group < len(r) else ""
+                price = to_num(r[i_price] if i_price >= 0 and i_price < len(r) else 0)
+                rej_qty = to_num(r[i_rej_qty] if i_rej_qty >= 0 and i_rej_qty < len(r) else 0)
+                rej_val = to_num(r[i_rej_val] if i_rej_val >= 0 and i_rej_val < len(r) else 0)
+                if rej_val == 0 and price > 0 and rej_qty > 0:
+                    rej_val = price * rej_qty
+
+                # Determine Process vs RMD bucket
+                bucket_txt = f"{rej_type} {ptype}".lower()
+                bucket = "RMD" if "rmd" in bucket_txt else "Process"
+
+                part_wise.append({
+                    "id": f"{d_str}|{r_idx}|{mat}|{model}|{rej_qty}",
+                    "docDate": d_str,
+                    "storageLocation": to_str(r[i_sloc]) if i_sloc >= 0 and i_sloc < len(r) else "",
+                    "plant": to_str(r[i_plant]) if i_plant >= 0 and i_plant < len(r) else "",
+                    "shift": to_str(r[i_shift]) if i_shift >= 0 and i_shift < len(r) else "",
+                    "lineNo": to_str(r[i_line]) if i_line >= 0 and i_line < len(r) else "",
+                    "floor": to_str(r[i_floor]) if i_floor >= 0 and i_floor < len(r) else "",
+                    "material": mat,
+                    "materialDescription": mat_desc,
+                    "model": model,
+                    "type": ptype,
+                    "rejType": rej_type,
+                    "bucket": bucket,
+                    "category": classify_product(model, group, mat_desc, ptype),
+                    "price": round(price, 2),
+                    "rejectQty": rej_qty,
+                    "rejectValue": round(rej_val, 2),
+                    "remark": to_str(r[i_remark]) if i_remark >= 0 and i_remark < len(r) else "",
+                    "movementType": to_str(r[i_mov]) if i_mov >= 0 and i_mov < len(r) else "",
+                    "groupName": group,
+                    "status": "Active",
+                    "defect": "",
+                    "cause": "",
+                    "detectable": ""
+                })
+            continue
+
+        # 3) MODEL WISE SUMRY SHEET
+        h_idx, headers = find_header_row(rows, ["model", "unit price"])
+        if h_idx is None:
+            h_idx, headers = find_header_row(rows, ["model", "prod"])
+        if h_idx is not None:
+            for r in rows[:h_idx]:
                 for c in r:
-                    if isinstance(c, str) and "month" in c.lower():
+                    if isinstance(c, str) and "month" in c.lower() and not month_label:
                         month_label = parse_month_label(c)
-            if "summary" in cells_lower:
-                # Capture summary row
-                summary_data = {
-                    "processValue": to_num(r[1] if len(r) > 1 else 0),
-                    "rmdValue": to_num(r[2] if len(r) > 2 else 0),
-                    "totalRejValue": to_num(r[3] if len(r) > 3 else 0),
-                    "processRejQty": to_num(r[4] if len(r) > 4 else 0),
-                    "rmdRejQty": to_num(r[5] if len(r) > 5 else 0),
-                    "totalRejQty": to_num(r[6] if len(r) > 6 else 0),
-                    "prodQty": to_num(r[7] if len(r) > 7 else 0),
-                    "prodValue": to_num(r[8] if len(r) > 8 else 0),
-                }
-            if "model" in cells_lower and any("process value" in c for c in cells_lower):
-                header_idx = idx
-                break
+            hl = [h.lower() for h in headers]
+            i_model = col_index(hl, "model")
+            i_proc_val = col_index(hl, "process value")
+            i_rmd_val = col_index(hl, "rmd value")
+            i_ttl_rej = col_index(hl, "ttl rej value", "total rej value")
+            i_prod_qty = col_index(hl, "ttl prod qty", "prod qty")
+            i_prod_val = col_index(hl, "ttl prod value", "prod value")
+            i_unit = col_index(hl, "unit price", "unit cost")
+            i_odm = col_index(hl, "odm")
+            i_group = col_index(hl, "group")
 
-        if header_idx is None:
-            continue
+            for r in rows[h_idx + 1 :]:
+                model = to_str(r[i_model]) if i_model >= 0 and i_model < len(r) else ""
+                if not model or model.lower() in ("total", "summary", "grand total"):
+                    continue
+                group = to_str(r[i_group]) if i_group >= 0 and i_group < len(r) else ""
+                odm = to_str(r[i_odm]) if i_odm >= 0 and i_odm < len(r) else ""
+                model_summary.append({
+                    "model": model,
+                    "groupName": group,
+                    "odmName": odm,
+                    "category": classify_product(model, group),
+                    "unitPrice": round(to_num(r[i_unit] if i_unit >= 0 and i_unit < len(r) else 0), 2),
+                    "prodQty": to_num(r[i_prod_qty] if i_prod_qty >= 0 and i_prod_qty < len(r) else 0),
+                    "prodValue": round(to_num(r[i_prod_val] if i_prod_val >= 0 and i_prod_val < len(r) else 0), 2),
+                    "processValue": round(to_num(r[i_proc_val] if i_proc_val >= 0 and i_proc_val < len(r) else 0), 2),
+                    "rmdValue": round(to_num(r[i_rmd_val] if i_rmd_val >= 0 and i_rmd_val < len(r) else 0), 2),
+                    "ttlRejValue": round(to_num(r[i_ttl_rej] if i_ttl_rej >= 0 and i_ttl_rej < len(r) else 0), 2),
+                })
 
-        headers = [str(c or "").strip() for c in rows[header_idx]]
-        col_map = {h.lower(): i for i, h in enumerate(headers) if h}
-
-        def get_col(row, *candidates):
-            for cand in candidates:
-                for k, i in col_map.items():
-                    if cand in k and i < len(row):
-                        return row[i]
-            return None
-
-        for r_idx, r in enumerate(rows[header_idx + 1 :], start=header_idx + 2):
-            model = str(get_col(r, "model") or "").strip()
-            if not model or model.lower() in ("total", "summary", "grand total"):
-                continue
-
-            proc_val = to_num(get_col(r, "process value"))
-            rmd_val = to_num(get_col(r, "rmd value"))
-            ttl_rej_val = to_num(get_col(r, "ttl rej value", "total rej value"))
-            proc_qty = to_num(get_col(r, "process rej qty"))
-            rmd_qty = to_num(get_col(r, "rmd rej qty"))
-            ttl_rej_qty = to_num(get_col(r, "total rej qty"))
-            prod_qty = to_num(get_col(r, "ttl prod qty", "prod qty"))
-            prod_val = to_num(get_col(r, "ttl prod value", "prod value"))
-            unit_price = to_num(get_col(r, "unit price"))
-            proc_note = str(get_col(r, "process") or "").strip()
-            rmd_note = str(get_col(r, "rmd") or "").strip()
-            remark = str(get_col(r, "remark") or "").strip()
-            odm = str(get_col(r, "odm") or "").strip()
-            group = str(get_col(r, "group") or "").strip()
-
-            cat = classify_model(model, group)
-            if cat == "Charging Case":
-                charging_case_proc_val += proc_val
-
-            all_rows.append({
-                "id": f"{snap_date}|{sheet_name}|{r_idx}|{model}",
-                "date": snap_date,
-                "sheet": sheet_name,
-                "rowIdx": r_idx,
-                "model": model,
-                "category": cat,
-                "processValue": round(proc_val, 2),
-                "rmdValue": round(rmd_val, 2),
-                "totalRejValue": round(ttl_rej_val or (proc_val + rmd_val), 2),
-                "processRejQty": proc_qty,
-                "rmdRejQty": rmd_qty,
-                "totalRejQty": ttl_rej_qty or (proc_qty + rmd_qty),
-                "prodQty": prod_qty,
-                "prodValue": round(prod_val, 2),
-                "unitPrice": round(unit_price, 2),
-                "processReason": proc_note,
-                "rmdCause": rmd_note,
-                "remark": remark,
-                "odm": odm,
-                "group": group,
-                "status": "Active",
-            })
-
-    if not all_rows:
+    if not model_summary and not part_wise and not date_wise:
         return None
 
     if not month_label:
@@ -189,9 +311,9 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
         "filename": filename,
         "fileHash": file_hash,
         "fetchedAt": datetime.now(IST).isoformat(),
-        "chargingCaseProcessValue": round(charging_case_proc_val, 2),
-        "summary": summary_data,
-        "rows": all_rows,
+        "modelSummary": model_summary,
+        "partWise": part_wise,
+        "dateWise": date_wise,
     }
 
 
@@ -222,7 +344,6 @@ def main():
     mail.login(gmail_user, gmail_pass)
     mail.select("INBOX")
 
-    # Search recent 45 days to stay fast
     since_date = (datetime.now(IST) - timedelta(days=45)).strftime("%d-%b-%Y")
     status, data = mail.search(None, f'(SINCE "{since_date}")')
     if status != "OK":
@@ -231,6 +352,7 @@ def main():
 
     msg_ids = data[0].split()
     updated = 0
+    matched_mails = 0
 
     for mid in msg_ids:
         res, msg_data = mail.fetch(mid, "(RFC822)")
@@ -245,6 +367,7 @@ def main():
         if subject_filter and subject_filter not in subject.lower():
             continue
 
+        matched_mails += 1
         try:
             dt = parsedate_to_datetime(msg.get("Date"))
             if dt.tzinfo is None:
@@ -254,7 +377,9 @@ def main():
             mail_date_ist = datetime.now(IST)
 
         snap_date = mail_date_ist.strftime("%Y-%m-%d")
+        print(f"Matched email [{snap_date}]: {subject}")
         if verified_until and snap_date <= verified_until:
+            print(f"  -> Skipped (<= verified_until {verified_until})")
             continue
 
         for part in msg.walk():
@@ -269,20 +394,25 @@ def main():
 
             parsed = parse_workbook_bytes(payload, filename, mail_date_ist, subject)
             if not parsed:
+                print(f"  -> Could not parse sheets in {filename}")
                 continue
 
             existing = snapshots.get(snap_date)
             if existing and existing.get("fileHash") == parsed["fileHash"]:
+                print(f"  -> Unchanged hash for {snap_date}")
                 continue
 
             snapshots[snap_date] = parsed
             updated += 1
-            print(f"Updated snapshot {snap_date} from {filename} ({len(parsed['rows'])} models)")
+            print(
+                f"  -> Saved {snap_date}: ModelSummary={len(parsed['modelSummary'])}, "
+                f"PartWise={len(parsed['partWise'])}, DateWise={len(parsed['dateWise'])}"
+            )
 
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
     mail.logout()
-    print(f"Done. Snapshots updated: {updated}")
+    print(f"Done. Matched emails: {matched_mails}, Updated snapshots: {updated}")
 
 
 if __name__ == "__main__":
