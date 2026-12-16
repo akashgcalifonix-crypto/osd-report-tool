@@ -1,1856 +1,391 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OS&amp;D Complete Automation (Process Only + DA↔DP Net + Hyperlinked Report)</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <style>
-    :root {
-      --bg: #0f172a; --panel: #1e293b; --panel2: #273549; --border: #334155;
-      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
-      --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
-    header {
-      background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 18px;
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-      position: sticky; top: 0; z-index: 30;
-    }
-    .brand h1 { margin: 0; font-size: 17px; color: var(--accent); }
-    .brand small { color: var(--muted); font-size: 11px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-    button, .btn {
-      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
-      padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
-    }
-    button:hover { border-color: var(--accent); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.primary { background: #0284c7; border-color: #0ea5e9; }
-    button.success { background: #15803d; border-color: #22c55e; }
-    button.warn { background: #b45309; border-color: #f59e0b; }
-    button.danger { background: #b91c1c; border-color: #ef4444; }
-    input, select { background: #0b1220; color: var(--text); border: 1px solid var(--border); padding: 5px 8px; border-radius: 5px; font-size: 12px; }
-    .container { padding: 14px 18px; max-width: 1740px; margin: 0 auto; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-    .card .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-    .card .val { font-size: 19px; font-weight: 700; margin-top: 4px; }
-    .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .upload-bar {
-      background: var(--panel); border: 1px dashed var(--border); border-radius: 8px;
-      padding: 10px 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    }
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 12px; padding-bottom: 8px; }
-    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
-    .tab-btn.active { background: var(--panel2); border-color: var(--accent); color: var(--accent); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .panel-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
-    .flex-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .table-wrap { overflow: auto; max-height: 58vh; border: 1px solid var(--border); border-radius: 6px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
-    th, td { padding: 6px 8px; border: 1px solid var(--border); text-align: right; }
-    th { background: #0b1220; color: var(--accent); position: sticky; top: 0; z-index: 5; text-align: center; }
-    td.left, th.left { text-align: left; }
-    td.sticky-col, th.sticky-col { position: sticky; left: 0; background: #152033; z-index: 6; font-weight: 600; }
-    th.sticky-col { z-index: 8; background: #0b1220; }
-    tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
-    tr.hl-row td { background: rgba(56,189,248,0.16) !important; }
-    a.hlink { color: #38bdf8; text-decoration: underline; cursor: pointer; font-weight: 600; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; }
-    .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
-    .pill.bad { background: rgba(239,68,68,.18); color: #f87171; }
-    .pill.warn { background: rgba(245,158,11,.18); color: #fbbf24; }
-    .pill.ok { background: rgba(34,197,94,.18); color: #4ade80; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 60; }
-    .modal-backdrop.open { display: flex; }
-    .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 95%; max-width: 540px; max-height: 90vh; overflow: auto; }
-    .modal h3 { margin-top: 0; color: var(--accent); }
-    .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-    .toast { position: fixed; bottom: 16px; right: 16px; background: #0284c7; color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 600; display: none; z-index: 90; }
-    .num-input { width: 90px; text-align: right; }
-  </style>
-</head>
-<body>
+import email
+import hashlib
+import imaplib
+import io
+import json
+import os
+import re
+from datetime import date, datetime, timedelta, timezone
+from email.header import decode_header
+from email.utils import parsedate_to_datetime
+import openpyxl
 
-<header>
-  <div class="brand">
-    <h1>OS&amp;D Process Automation (Process Only + DA↔DP Net + Hyperlinked Report)</h1>
-    <small id="syncStatusText">Initializing... (Auto-Sync: 10 AM – 1 PM IST)</small>
-  </div>
-  <div class="toolbar">
-    <label>Verified Until: <input type="date" id="verifiedUntilInput" /></label>
-    <button onclick="saveVerifiedLock()">Lock Date</button>
-    <button onclick="syncFromFeed(true, Boolean(settings.ghToken))">Refresh Feed</button>
-    <button class="primary" id="btnFetchMailNow" onclick="triggerFetchMailNow()">Fetch Mail Now</button>
-    <button class="primary" onclick="pullFromCloud()">Pull Cloud</button>
-    <button class="success" onclick="pushToCloud()">Push Cloud</button>
-    <button onclick="saveKnowledgeBase()">Save KB</button>
-    <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Download Full Report (.xlsx)</button>
-    <button onclick="openSettings()">Cloud / API Settings</button>
-  </div>
-</header>
+FEED_PATH = os.path.join("data", "osd_feed.json")
+IST = timezone(timedelta(hours=5, minutes=30))
+PARSER_VERSION = "v4"
 
-<div class="container">
-  <div class="cards" id="kpiCards"></div>
 
-  <div class="upload-bar">
-    <div class="flex-row">
-      <strong>Import Excel / Mail / Image:</strong>
-      <label class="btn">
-        Assembly Daily / OS&amp;D Excel (.xlsx/.xls)
-        <input type="file" id="excelFileInput" accept=".xlsx,.xlsm,.xls,.csv" hidden onchange="handleExcelUpload(event)" />
-      </label>
-      <label class="btn">
-        Email (.eml)
-        <input type="file" id="emlFileInput" accept=".eml" hidden onchange="handleEmlUpload(event)" />
-      </label>
-      <label class="btn">
-        Screenshot (OCR / Ctrl+V)
-        <input type="file" id="imgFileInput" accept="image/*" hidden onchange="handleImageUpload(event)" />
-      </label>
-    </div>
-    <div class="flex-row">
-      <label>From: <input type="date" id="filterFromDate" onchange="onFilterDatesChanged()" /></label>
-      <label>To: <input type="date" id="filterToDate" onchange="onFilterDatesChanged()" /></label>
-      <label>Commit Dates → Week:
-        <input type="text" id="targetWeekInput" value="Wk38" style="width:68px;" />
-      </label>
-      <button class="success" onclick="commitFilteredDatesToWeek()">Update Week</button>
-      <label><input type="checkbox" id="preserveWk37" checked /> Protect Wk1–Wk37</label>
-      <button class="primary" onclick="recalculateReportFrom3Sheets()">Recalc Wk38+ &amp; Month</button>
-    </div>
-  </div>
+def decode_mime_str(value):
+    if not value:
+        return ""
+    parts = decode_header(value)
+    out = []
+    for part, enc in parts:
+        if isinstance(part, bytes):
+            out.append(part.decode(enc or "utf-8", errors="replace"))
+        else:
+            out.append(str(part))
+    return "".join(out)
 
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('tabDashboard', this)">1. Dashboard (Product Loss, Floor, Type, Line &amp; Top Parts)</button>
-    <button class="tab-btn" onclick="switchTab('tabSummary', this)">2. Summary (Hyperlinked Model / Family)</button>
-    <button class="tab-btn" onclick="switchTab('tabModelDetail', this)">3. Model / Family Detail Sheet</button>
-    <button class="tab-btn" onclick="switchTab('tabDateFamilyLoss', this)">4. Date-Wise &amp; Model-Family Loss Rate %</button>
-    <button class="tab-btn" onclick="switchTab('tabWkReport', this)">5. OS&amp;D Report (Wk1–Wk37+ &amp; Monthly Loss)</button>
-    <button class="tab-btn" onclick="switchTab('tabPartWise', this)">6. Part Wise OS&amp;d. (Process Review)</button>
-    <button class="tab-btn" onclick="switchTab('tabDateWise', this)">7. Date wise &amp; Model wise Sumry</button>
-  </div>
 
-  <!-- TAB 1: DASHBOARD -->
-  <div id="tabDashboard" class="tab-panel active">
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <div>
-          <b>Product-Wise Loss Rate Dashboard (Selected Dates)</b>
-          <span style="color:var(--muted); margin-left:8px;"><b>Buds/Earbuds &amp; Charging Case</b> share Earbuds Production Value; Scrap Value is separate by Floor (includes DA↔DP transfers).</span>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="sticky-col left">Product</th><th>Production Qty</th><th>Production Value (INR)</th>
-              <th>Process Scrap / Loss Value (INR)</th><th>Loss Rate %</th><th>Share of Total Loss</th>
-            </tr>
-          </thead>
-          <tbody id="dashProductBody"></tbody>
-        </table>
-      </div>
-    </div>
+def to_num(val):
+    if val is None or val == "":
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip().replace(",", "").replace("%", "")
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
 
-    <div class="grid2">
-      <div class="panel-box">
-        <b>Floor-Wise Breakdown (Click Floor to Filter Summary)</b>
-        <div class="table-wrap" style="margin-top:8px; max-height:32vh;">
-          <table>
-            <thead><tr><th class="sticky-col left">Floor (Product)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value</th><th>% Share</th></tr></thead>
-            <tbody id="dashFloorBody"></tbody>
-          </table>
-        </div>
-      </div>
 
-      <div class="panel-box">
-        <b>Type-Wise Breakdown (PCBA, Molding, Speaker, etc. — Click Type)</b>
-        <div class="table-wrap" style="margin-top:8px; max-height:32vh;">
-          <table>
-            <thead><tr><th class="sticky-col left">Type (Material Type)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value</th><th>% Share</th></tr></thead>
-            <tbody id="dashTypeBody"></tbody>
-          </table>
-        </div>
-      </div>
+def to_str(val):
+    return "" if val is None else str(val).strip()
 
-      <div class="panel-box">
-        <b>Line-Wise Rejection Breakdown (Click Line to Inspect)</b>
-        <div class="table-wrap" style="margin-top:8px; max-height:32vh;">
-          <table>
-            <thead><tr><th class="sticky-col left">Line No</th><th class="left">Plant / Shift</th><th class="left">Top Model/Family</th><th>Qty</th><th>Reject Value</th></tr></thead>
-            <tbody id="dashLineBody"></tbody>
-          </table>
-        </div>
-      </div>
 
-      <div class="panel-box">
-        <b>Top 15 High-Cost Materials Punched (Click Material / Model)</b>
-        <div class="table-wrap" style="margin-top:8px; max-height:32vh;">
-          <table>
-            <thead><tr><th class="sticky-col left">Material Description</th><th class="left">Family</th><th class="left">Floor</th><th class="left">Type</th><th>Line(s)</th><th>Price</th><th>Qty</th><th>Value</th></tr></thead>
-            <tbody id="dashMatBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+def normalize_date(val, fallback_date="", ref_year=None):
+    if val is None or val == "":
+        return fallback_date
+    if isinstance(val, datetime):
+        return val.strftime("%Y-%m-%d")
+    if isinstance(val, date):
+        return val.strftime("%Y-%m-%d")
+    if isinstance(val, (int, float)) and 20000 < val < 80000:
+        dt = datetime(1899, 12, 30) + timedelta(days=float(val))
+        return dt.strftime("%Y-%m-%d")
+    s = str(val).strip().split(" ")[0]
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%d-%b-%Y", "%d-%b-%y", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    m = re.match(r"^(\d{1,2})[-/]([A-Za-z]{3})$", s)
+    if m:
+        yr = ref_year or datetime.now(IST).year
+        try:
+            return datetime.strptime(f"{m.group(1)}-{m.group(2)}-{yr}", "%d-%b-%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return fallback_date
 
-  <!-- TAB 2: SUMMARY -->
-  <div id="tabSummary" class="tab-panel">
-    <div class="panel-box flex-row" style="justify-content:space-between;">
-      <div>
-        <b>Model &amp; Product Wise OS&amp;D Rejection Summary (Click Model, Floor, or any Type Value)</b>
-        <span id="summaryPeriodLbl" style="color:var(--muted); margin-left:10px;"></span>
-      </div>
-      <div class="flex-row">
-        <label>Group By:
-          <select id="groupByMode" onchange="onGroupByChange()">
-            <option value="family">Model Family Name (Group name)</option>
-            <option value="model">Individual Model</option>
-          </select>
-        </label>
-        <input type="text" id="sumSearch" placeholder="Filter Model / Family / Floor / Type..." oninput="renderSummaryTable()" />
-        <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Download Hyperlinked .xlsx</button>
-      </div>
-    </div>
-    <div class="table-wrap"><table id="summaryTable"></table></div>
-  </div>
 
-  <!-- TAB 3: DETAIL SHEET -->
-  <div id="tabModelDetail" class="tab-panel">
-    <div class="panel-box flex-row" style="justify-content:space-between;">
-      <div class="flex-row">
-        <button onclick="switchTab('tabSummary', document.querySelectorAll('.tab-btn')[1])">← Back to Summary</button>
-        <label>Select Sheet: <select id="pairSelect" onchange="selectedHighlightCate=''; renderModelDetail();"></select></label>
-        <label>Highlight Type: <input type="text" id="detailCateFilter" placeholder="All Types" oninput="selectedHighlightCate=this.value; renderModelDetail();" style="width:120px;" /></label>
-      </div>
-      <span id="pairMetaLbl" style="color:var(--muted);"></span>
-    </div>
-    <div id="pairDetailContainer"></div>
-  </div>
+def parse_month_label(text):
+    m = re.search(r"([A-Za-z]{3,9})[-_\s]+(20\d{2})", str(text or ""))
+    if not m:
+        return ""
+    return f"{m.group(1)[:3].capitalize()}~{m.group(2)[-2:]}"
 
-  <!-- TAB 4: DATE-WISE & MODEL-FAMILY LOSS RATE -->
-  <div id="tabDateFamilyLoss" class="tab-panel">
-    <div class="panel-box">
-      <b>Date-Wise Production &amp; Process Loss Rate Summary (From Date wise — includes DA↔DP transfers)</b>
-      <div class="table-wrap" style="margin-top:8px; max-height:28vh;">
-        <table>
-          <thead><tr><th class="sticky-col left">Date</th><th>Fiscal Week</th><th>Models Active</th><th>Production Qty</th><th>Production Value INR</th><th>Process Scrap INR</th><th>Daily Loss Rate %</th></tr></thead>
-          <tbody id="dailyOverallBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Model / Family Loss Rate % (VLOOKUP from Model wise Sumry + Date wise)</b>
-        <div class="flex-row">
-          <select id="lossDimMode" onchange="renderDateFamilyLossTab()">
-            <option value="family">By Model Family (Group name)</option>
-            <option value="model">By Individual Model</option>
-          </select>
-          <select id="lossTimeMode" onchange="renderDateFamilyLossTab()">
-            <option value="week">Weekly Columns (Wk36, Wk37...)</option>
-            <option value="date">Date-Wise Columns (Every Date)</option>
-          </select>
-          <input type="text" id="flSearch" placeholder="Filter Model / Family..." oninput="renderDateFamilyLossTab()" />
-        </div>
-      </div>
-      <div class="table-wrap" style="max-height:42vh;"><table id="familyLossTable"></table></div>
-    </div>
-  </div>
+def find_header_row(rows, required_words):
+    for idx, r in enumerate(rows[:25]):
+        cells = [re.sub(r"\s+", " ", to_str(c).lower()) for c in r]
+        if all(any(req in c for c in cells) for req in required_words):
+            return idx, cells
+    return None, []
 
-  <!-- TAB 5: MASTER OS&D REPORT -->
-  <div id="tabWkReport" class="tab-panel">
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:10px;">
-        <div><b>Process Scrap Rate % (Wk1–Wk37 &amp; Dec~26 Loaded, Wk38+ Auto/Manual)</b></div>
-        <div class="flex-row">
-          <input type="text" id="newColName" placeholder="e.g. Wk38 or Jan~27" style="width:130px;" />
-          <select id="newColType"><option value="week">Add Week</option><option value="month">Add Month</option></select>
-          <button onclick="addCustomPeriodCol()">+ Add Col</button>
-        </div>
-      </div>
-      <div class="table-wrap"><table id="scrapMatrixTable"></table></div>
-    </div>
 
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:10px;">
-        <div><b>Loss Report (Product-Wise % — Process Only)</b></div>
-        <select id="lossViewMode" onchange="renderLossReport()">
-          <option value="month">Monthly Loss Report (Apr~26 → Dec~26+)</option>
-          <option value="week">Weekly Loss Report (Wk37+)</option>
-        </select>
-      </div>
-      <div class="table-wrap"><table id="lossReportTable"></table></div>
-    </div>
-  </div>
+def col_index(headers_lower, *candidates):
+    for cand in candidates:
+        for i, h in enumerate(headers_lower):
+            if h == cand:
+                return i
+    for cand in candidates:
+        for i, h in enumerate(headers_lower):
+            if cand in h:
+                return i
+    return -1
 
-  <!-- TAB 6: PART WISE OS&D. -->
-  <div id="tabPartWise" class="tab-panel">
-    <div class="panel-box flex-row" style="justify-content:space-between;">
-      <div class="flex-row">
-        <input type="text" id="pwSearch" placeholder="Search Material / Model / Family / Line..." oninput="renderPartWise()" />
-        <input type="date" id="pwDateFilter" onchange="renderPartWise()" />
-        <select id="pwProdFilter" onchange="renderPartWise()"><option value="">All Products (Floor)</option></select>
-        <select id="pwCateFilter" onchange="renderPartWise()"><option value="">All Types</option></select>
-        <select id="pwStatusFilter" onchange="renderPartWise()">
-          <option value="">All Status</option><option>Active</option><option>Hold</option><option>Excluded</option>
-        </select>
-      </div>
-      <span id="pwCountLbl" style="color:var(--muted);"></span>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th class="sticky-col left">DocDate</th><th>Status</th><th>Product (Floor)</th><th>Type (Cate)</th><th>Line No</th>
-            <th>Material</th><th class="left">Material description</th><th class="left">Model</th><th class="left">Family (VLOOKUP)</th>
-            <th>Rej Type</th><th>Price</th><th>Reject Qty</th><th>Reject Value</th><th>Movement Type</th><th>Remark</th><th>Plant</th><th>Shift</th>
-          </tr>
-        </thead>
-        <tbody id="partWiseBody"></tbody>
-      </table>
-    </div>
-  </div>
 
-  <!-- TAB 7: DATE WISE & MODEL WISE SUMRY -->
-  <div id="tabDateWise" class="tab-panel">
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Date wise (Process Only — Production Value &amp; Process INR)</b>
-        <input type="text" id="dwFilterTxt" placeholder="Filter Model / Family..." oninput="renderDateWiseAndSumry()" />
-      </div>
-      <div class="table-wrap" style="max-height:34vh;">
-        <table>
-          <thead>
-            <tr>
-              <th class="sticky-col left">Date</th><th>Week</th><th class="left">Model</th><th class="left">Family (Group name)</th>
-              <th>Process INR</th><th>Process Rej Qty</th><th>Prod Qty</th><th>Unit Price</th><th>Ttl Prod Value</th><th>Loss Rate %</th>
-            </tr>
-          </thead>
-          <tbody id="dateWiseBody"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Model wise Sumry (Model → Family VLOOKUP &amp; Unit Cost Master — Process Only)</b>
-        <input type="text" id="msFilterTxt" placeholder="Filter Model / Family / ODM..." oninput="renderDateWiseAndSumry()" />
-      </div>
-      <div class="table-wrap" style="max-height:34vh;">
-        <table>
-          <thead>
-            <tr>
-              <th class="sticky-col left">Model</th><th class="left">Group name (Family)</th><th class="left">ODM Name</th>
-              <th>Unit price</th><th>Ttl Prod Qty</th><th>Ttl Prod Value INR</th><th>Process Value INR</th><th>Process %</th>
-            </tr>
-          </thead>
-          <tbody id="modelSumryBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</div>
+def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
+    snap_date = mail_date_ist.strftime("%Y-%m-%d")
+    ref_year = mail_date_ist.year
+    month_label = parse_month_label(subject) or parse_month_label(filename)
 
-<datalist id="productListOpts">
-  <option value="Buds"></option><option value="Charging"></option><option value="Charging Case"></option>
-  <option value="Headphone"></option><option value="Smart Watch"></option><option value="DashCam"></option><option value="Power Bank"></option>
-</datalist>
-<datalist id="typeListOpts">
-  <option value="PCBA"></option><option value="Molding"></option><option value="Speaker"></option>
-  <option value="Battery"></option><option value="Others"></option><option value="Mic"></option><option value="Wire/FPC"></option>
-</datalist>
+    model_summary = []
+    part_wise = []
+    date_wise = []
 
-<div class="modal-backdrop" id="settingsModal">
-  <div class="modal">
-    <h3>Cloud Sync &amp; GitHub Fetch Settings</h3>
-    <div class="form-grid">
-      <label>Google Apps Script Web App URL (CLOUD_API_URL)
-        <input type="text" id="cfgCloudUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-      </label>
-      <label>4-Digit ACCESS_PIN
-        <input type="password" id="cfgAccessPin" placeholder="1234" />
-      </label>
-      <label>GitHub Username / Owner
-        <input type="text" id="cfgGhOwner" placeholder="akashgcalifonix-crypto" />
-      </label>
-      <label>GitHub Repo Name
-        <input type="text" id="cfgGhRepo" placeholder="osd-report-tool" />
-      </label>
-      <label>GitHub PAT (Fine-grained Token: Actions R/W + Contents Read)
-        <input type="password" id="cfgGhToken" placeholder="github_pat_..." />
-      </label>
-      <label>Optional Gemini API Key
-        <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
-      </label>
-    </div>
-    <div class="flex-row" style="justify-content:space-between; margin-top:14px;">
-      <button class="danger" onclick="clearLocalData()">Clear Local Cache</button>
-      <div class="flex-row">
-        <button onclick="closeSettings()">Cancel</button>
-        <button class="primary" onclick="saveSettings()">Save Settings</button>
-      </div>
-    </div>
-  </div>
-</div>
+    print(f"Sheets in {filename}: {wb.sheetnames}")
 
-<div class="toast" id="toast"></div>
+    for sheet_name in wb.sheetnames:
+        ws = wb[sheet_name]
+        rows = list(ws.iter_rows(values_only=True))
+        if not rows:
+            continue
 
-<script>
-const DB_NAME = 'osd_process_report_v9';
-const DB_STORE = 'state';
-const FEED_URL = 'data/osd_feed.json';
-const APP_PARSER_VERSION = 'v4';
-const LOSS_PRODUCTS_ORDER = ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank', 'Overall'];
+        s_low = re.sub(r"[^a-z0-9]", "", sheet_name.lower())
 
-const BASELINE_OS_REPORT = {
-  months: ['Apr_25','May_2025','Jun_2025','Jul_2025','Aug_2025','Sep_2025','Oct_2025','Nov_2025','Dec_2025','Jan_2026','Feb_2026','Mar~2026','Apr~2026','May~26','Jun~26','Jul~26','Aug~26','Sep~26','Oct~26','Nov~26','Dec~26'],
-  weeks: ['Wk1','Wk2','Wk3','Wk4','Wk5','Wk6','Wk7','Wk8','Wk9','Wk10','Wk11','Wk12','Wk13','Wk14','Wk15','Wk16','Wk17','Wk18','Wk19','Wk20','Wk21','Wk22','Wk23','Wk24','Wk25','Wk26','Wk27','Wk28','Wk29','Wk30','Wk31','Wk32','Wk33','Wk34','Wk35','Wk36','Wk37'],
-  fy2526: { prod: 4949512121, proc: 20895287.99 },
-  periodData: {
-    'Apr_25': { prod: 563750945, proc: 2115346.324 }, 'May_2025': { prod: 548676555, proc: 2259876 },
-    'Jun_2025': { prod: 578314444, proc: 2028892 }, 'Jul_2025': { prod: 748138681, proc: 2599885 },
-    'Aug_2025': { prod: 763133657, proc: 2503188 }, 'Sep_2025': { prod: 624228034, proc: 2739556 },
-    'Oct_2025': { prod: 294199865, proc: 1206054 }, 'Nov_2025': { prod: 334361437, proc: 1355505 },
-    'Dec_2025': { prod: 267318365, proc: 1213685 }, 'Jan_2026': { prod: 246149475, proc: 933853 },
-    'Feb_2026': { prod: 236026060, proc: 596633 }, 'Mar~2026': { prod: 218219573, proc: 579998 },
-    'Apr~2026': { prod: 295757651, proc: 720816 }, 'May~26': { prod: 349982698, proc: 974037 },
-    'Jun~26': { prod: 368755133, proc: 970007 }, 'Jul~26': { prod: 477810582, proc: 1429096 },
-    'Aug~26': { prod: 482489432, proc: 1519649 }, 'Sep~26': { prod: 593749356, proc: 1768500 },
-    'Oct~26': { prod: 544010686, proc: 1438978 }, 'Nov~26': { prod: 277277672, proc: 728766 }, 'Dec~26': { prod: 154914190, proc: 785328 },
-    'Wk1':{prod:40851897,proc:93774},'Wk2':{prod:71754439,proc:204885},'Wk3':{prod:43097193,proc:126608},'Wk4':{prod:80322532,proc:171365},
-    'Wk5':{prod:72512575.87,proc:144080},'Wk6':{prod:70783859.93,proc:165467},'Wk7':{prod:85659784.24,proc:283205},'Wk8':{prod:82452496,proc:257710},
-    'Wk9':{prod:82720472,proc:231482},'Wk10':{prod:70321440,proc:289188},'Wk11':{prod:86123359,proc:195247},'Wk12':{prod:98077311,proc:195004},
-    'Wk13':{prod:83763487,proc:201357},'Wk14':{prod:89011160.14,proc:262974.3244},'Wk15':{prod:86591297.81,proc:309479.8784},'Wk16':{prod:85371997,proc:427687},
-    'Wk17':{prod:114903889.4,proc:290780},'Wk18':{prod:120857440,proc:227385},'Wk19':{prod:118350716,proc:337118},'Wk20':{prod:95824378,proc:227368},
-    'Wk21':{prod:122489972,proc:338045},'Wk22':{prod:101679633,proc:427575},'Wk23':{prod:130296255,proc:450885},'Wk24':{prod:122711985,proc:448340},
-    'Wk25':{prod:125352388,proc:413179},'Wk26':{prod:158048157,proc:462037},'Wk27':{prod:113938709,proc:318822},'Wk28':{prod:120994508,proc:433685},
-    'Wk29':{prod:138764793,proc:341143},'Wk30':{prod:106422872,proc:262540},'Wk31':{prod:140029528,proc:289185},'Wk32':{prod:88426692,proc:240697},
-    'Wk33':{prod:19354845,proc:13492},'Wk34':{prod:63406353,proc:198086},'Wk35':{prod:89722897,proc:183187},'Wk36':{prod:75008027,proc:478959},
-    'Wk37':{prod:83610309,proc:398466}
-  },
-  lossMonths: ['Apr~26','May~26','Jun~26','Jul~26','Aug~26','Sep~26','Oct~26','Nov~26','Dec~26'],
-  lossData: {
-    'Earbuds':       { 'Apr~26': 0.24, 'May~26': 0.28, 'Jun~26': 0.26, 'Jul~26': 0.30, 'Aug~26': 0.25, 'Sep~26': 0.24, 'Oct~26': 0.23 },
-    'Charging Case': { 'Apr~26': 0.06, 'May~26': 0.06, 'Jun~26': 0.08, 'Jul~26': 0.06, 'Aug~26': 0.07, 'Sep~26': 0.07, 'Oct~26': 0.06 },
-    'Headphone':     { 'Apr~26': 0.03, 'May~26': 0.03, 'Jun~26': 0.06, 'Jul~26': 0.12, 'Aug~26': 0.08, 'Sep~26': 0.12, 'Oct~26': 0.16 },
-    'Smart Watch': {}, 'DashCam': {}, 'Power Bank': {},
-    'Overall':       { 'Apr~26': 0.24, 'May~26': 0.28, 'Jun~26': 0.26, 'Jul~26': 0.30, 'Aug~26': 0.31, 'Sep~26': 0.30, 'Oct~26': 0.26 }
-  },
-  weeklyLossData: {}
-};
+        # 1) "Date wise"
+        if s_low.startswith("datewise"):
+            h_idx, hl = find_header_row(rows, ["date", "model", "process"])
+            if h_idx is None:
+                continue
+            i_date = col_index(hl, "date")
+            i_model = col_index(hl, "model")
+            i_proc_inr = col_index(hl, "process inr", "process value")
+            i_proc_qty = col_index(hl, "process rej qty")
+            i_prod = col_index(hl, "prod")
+            i_unit = col_index(hl, "unit price", "unit cost")
+            i_ttl_val = col_index(hl, "ttl value (e*f)", "ttl value", "total value")
 
-let state = {
-  parserVersion: APP_PARSER_VERSION,
-  verifiedUntil: '',
-  modelSummary: [],
-  partWise: [],
-  dateWise: [],
-  kb: { models: {}, materials: {} },
-  osReport: structuredClone(BASELINE_OS_REPORT),
-  lastModified: ''
-};
+            for r in rows[h_idx + 1 :]:
+                model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
+                if not model or model.lower() in ("total", "summary", "grand total"):
+                    continue
+                d_str = normalize_date(r[i_date] if 0 <= i_date < len(r) else "", snap_date, ref_year)
+                proc_inr = to_num(r[i_proc_inr] if 0 <= i_proc_inr < len(r) else 0)
+                proc_qty = to_num(r[i_proc_qty] if 0 <= i_proc_qty < len(r) else 0)
+                prod_qty = to_num(r[i_prod] if 0 <= i_prod < len(r) else 0)
+                unit_price = to_num(r[i_unit] if 0 <= i_unit < len(r) else 0)
+                ttl_val = to_num(r[i_ttl_val] if 0 <= i_ttl_val < len(r) else 0)
+                if ttl_val == 0 and prod_qty != 0 and unit_price > 0:
+                    ttl_val = prod_qty * unit_price
 
-let settings = {
-  cloudUrl: localStorage.getItem('osd_cloud_url') || '',
-  accessPin: localStorage.getItem('osd_access_pin') || '',
-  geminiKey: localStorage.getItem('osd_gemini_key') || '',
-  ghOwner: localStorage.getItem('osd_gh_owner') || 'akashgcalifonix-crypto',
-  ghRepo: localStorage.getItem('osd_gh_repo') || '',
-  ghToken: localStorage.getItem('osd_gh_token') || ''
-};
-let selectedPairKey = '';
-let selectedHighlightCate = '';
+                date_wise.append({
+                    "id": f"{d_str}|{model}",
+                    "date": d_str,
+                    "model": model,
+                    "processInr": round(proc_inr, 2),
+                    "processRejQty": proc_qty,
+                    "prod": prod_qty,
+                    "unitPrice": round(unit_price, 2),
+                    "ttlProdValue": round(ttl_val, 2),
+                })
+            print(f"  -> Parsed Date wise: {len(date_wise)} rows")
+            continue
 
-// ===================== INDEXEDDB =====================
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-async function saveLocalState() {
-  state.parserVersion = APP_PARSER_VERSION;
-  state.lastModified = new Date().toISOString();
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(state, 'main');
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-async function loadLocalState() {
-  const db = await openDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readonly');
-    const req = tx.objectStore(DB_STORE).get('main');
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => resolve(null);
-  });
-}
-async function clearLocalData() {
-  if (!confirm('Clear Local & Cloud stale cache and reset to Wk37 baseline?')) return;
-  state = { parserVersion: APP_PARSER_VERSION, verifiedUntil: '', modelSummary: [], partWise: [], dateWise: [], kb: { models: {}, materials: {} }, osReport: structuredClone(BASELINE_OS_REPORT), lastModified: '' };
-  await saveLocalState();
-  await pushToCloud(true);
-  closeSettings(); renderAll();
-  toast('Local & Cloud cache cleared! Now click Fetch Mail Now or Upload Excel.');
-}
+        # 2) "Part Wise OS&d." ONLY
+        if "partwiseos" in s_low:
+            h_idx, hl = find_header_row(rows, ["material", "model", "rej type"])
+            if h_idx is None:
+                h_idx, hl = find_header_row(rows, ["material", "reject"])
+            if h_idx is None:
+                continue
 
-// ===================== HELPERS & VLOOKUP =====================
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.style.display = 'block';
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
-}
-function num(v) {
-  if (typeof v === 'number') return isFinite(v) ? v : 0;
-  const n = parseFloat(String(v || '0').replace(/,/g, '').replace(/%/g, ''));
-  return isFinite(n) ? n : 0;
-}
-function fmtINR(v) { return Math.round(num(v)).toLocaleString('en-IN'); }
-function fmtDec(v, d = 2) { return num(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-const colL = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26 | 0; } return s; };
+            i_doc_date = col_index(hl, "doc date", "date")
+            i_plant = col_index(hl, "plant")
+            i_shift = col_index(hl, "shift")
+            i_line = col_index(hl, "line no", "line")
+            i_floor = col_index(hl, "floor")
+            i_mat = col_index(hl, "material")
+            i_mat_desc = col_index(hl, "material description", "description")
+            i_model = col_index(hl, "model")
+            i_type = col_index(hl, "type")
+            i_rej_type = col_index(hl, "rej type", "rejection type")
+            i_price = col_index(hl, "price")
+            i_rej_qty = col_index(hl, "reject qty", "rej qty")
+            i_rej_val = col_index(hl, "reject value", "rej value")
+            i_remark = col_index(hl, "remark")
+            i_mov = col_index(hl, "movement type", "movement")
+            i_group = col_index(hl, "group name", "group")
 
-function normalizeDate(val, fallback = '', refYear = 2026) {
-  if (!val && val !== 0) return fallback;
-  if (val instanceof Date && !isNaN(val)) {
-    const y = val.getFullYear() < 2010 ? refYear : val.getFullYear();
-    return `${y}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
-  }
-  if (typeof val === 'number' && val > 20000 && val < 80000) {
-    return new Date(Date.UTC(1899, 11, 30) + val * 86400000).toISOString().slice(0, 10);
-  }
-  const s = String(val).trim().split(' ')[0];
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
-  if (dmy) return `${dmy[3].length === 2 ? '20' + dmy[3] : dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  const dmMon = s.match(/^(\d{1,2})[-/]([A-Za-z]{3})$/);
-  if (dmMon) {
-    const mons = { jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12' };
-    const mm = mons[dmMon[2].toLowerCase()];
-    if (mm) return `${refYear}-${mm}-${dmMon[1].padStart(2, '0')}`;
-  }
-  const dt = new Date(s);
-  if (isNaN(dt)) return fallback;
-  const yr = dt.getFullYear() < 2010 ? refYear : dt.getFullYear();
-  return `${yr}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
-function isoToExcelSerial(iso) {
-  if (!iso) return 0;
-  const t = Date.parse(iso + 'T00:00:00Z');
-  return isNaN(t) ? 0 : Math.floor(t / 86400000) + 25569;
-}
-function fmtDDMmmYYYY(iso) {
-  if (!iso) return '';
-  const d = new Date(iso + 'T00:00:00Z');
-  if (isNaN(d)) return iso;
-  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
-  return `${String(d.getUTCDate()).padStart(2,'0')}-${m}-${d.getUTCFullYear()}`;
-}
-function inferFiscalWeek(dateStr) {
-  if (!dateStr) return 'Wk38';
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d)) return 'Wk38';
-  const fyStartYear = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
-  const fyStart = new Date(fyStartYear, 3, 1);
-  return 'Wk' + Math.max(1, Math.floor((d - fyStart) / (7 * 86400000)) + 1);
-}
-function inferMonthLabel(dateStr) {
-  if (!dateStr) return 'Dec~26';
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d)) return 'Dec~26';
-  const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  return `${mons[d.getMonth()]}~${String(d.getFullYear()).slice(-2)}`;
-}
+            for r_idx, r in enumerate(rows[h_idx + 1 :], start=h_idx + 2):
+                model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
+                mat = to_str(r[i_mat]) if 0 <= i_mat < len(r) else ""
+                if not model and not mat:
+                    continue
+                if model.lower() in ("total", "summary", "grand total"):
+                    continue
 
-function mapFloorToLossBucket(floorVal) {
-  const f = String(floorVal || '').trim().toLowerCase();
-  if (!f || f === '(no product)') return '';
-  if (f.includes('charging') || f.includes('c/case') || f.includes('c-case') || f === 'case') return 'Charging Case';
-  if (f.includes('bud') || f.includes('tws')) return 'Earbuds';
-  if (f.includes('headphone')) return 'Headphone';
-  if (f.includes('watch')) return 'Smart Watch';
-  if (f.includes('dashcam')) return 'DashCam';
-  if (f.includes('power')) return 'Power Bank';
-  return '';
-}
+                rej_type = to_str(r[i_rej_type]) if 0 <= i_rej_type < len(r) else ""
+                if rej_type.lower() != "process":
+                    continue
 
-function getModelMeta(model) {
-  const k = String(model || '').trim().toLowerCase();
-  const ms = state.modelSummary.find(m => m.model.trim().toLowerCase() === k);
-  const kbM = state.kb.models?.[k];
-  const groupName = (ms?.groupName || kbM?.groupName || '').trim() || String(model || '').trim();
-  const s = `${model} ${groupName}`.toLowerCase();
-  let prodBucket = 'Earbuds';
-  if (s.includes('rockerz') || s.includes('headphone')) prodBucket = 'Headphone';
-  else if (s.includes('wave') || s.includes('storm') || s.includes('lunar') || s.includes('watch')) prodBucket = 'Smart Watch';
-  else if (s.includes('dashcam') || s.includes('hive')) prodBucket = 'DashCam';
-  else if (s.includes('pb ') || s.includes('pb-') || s.includes('power bank')) prodBucket = 'Power Bank';
-  return { groupName, odmName: (ms?.odmName || kbM?.odmName || '').trim(), unitPrice: ms?.unitPrice || 0, prodBucket };
-}
+                d_str = normalize_date(r[i_doc_date] if 0 <= i_doc_date < len(r) else "", snap_date, ref_year)
+                price = to_num(r[i_price] if 0 <= i_price < len(r) else 0)
+                rej_qty = to_num(r[i_rej_qty] if 0 <= i_rej_qty < len(r) else 0)
+                rej_val = to_num(r[i_rej_val] if 0 <= i_rej_val < len(r) else 0)
+                if rej_val == 0 and price > 0 and rej_qty != 0:
+                    rej_val = price * rej_qty
 
-function getFamilyForPart(p) {
-  const g = String(p.groupName || '').trim();
-  return g || getModelMeta(p.model).groupName || p.model;
-}
+                raw_floor = to_str(r[i_floor]) if 0 <= i_floor < len(r) else ""
+                raw_type = to_str(r[i_type]) if 0 <= i_type < len(r) else ""
+                mov = to_str(r[i_mov]) if 0 <= i_mov < len(r) else ""
 
-// ===================== CLOUD SYNC & 1-CLICK FETCH =====================
-async function pushToCloud(silent = false) {
-  if (!settings.cloudUrl || !settings.accessPin) {
-    if (!silent) toast('Set Cloud URL & PIN in Settings first.');
-    return;
-  }
-  try {
-    document.getElementById('syncStatusText').textContent = 'Pushing to Google Drive...';
-    const res = await fetch(settings.cloudUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ pin: settings.accessPin, action: 'save', data: state })
-    });
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Save failed');
-    document.getElementById('syncStatusText').textContent = `Cloud Synced (${new Date().toLocaleTimeString()})`;
-    if (!silent) toast('Saved to Google Drive Cloud.');
-  } catch (err) {
-    document.getElementById('syncStatusText').textContent = `Cloud Push Error: ${err.message}`;
-    if (!silent) toast('Cloud Push Failed: ' + err.message);
-  }
-}
+                part_wise.append({
+                    "id": f"{d_str}|{r_idx}|{mat}|{model}|{rej_qty}|{mov}",
+                    "docDate": d_str,
+                    "plant": to_str(r[i_plant]) if 0 <= i_plant < len(r) else "",
+                    "shift": to_str(r[i_shift]) if 0 <= i_shift < len(r) else "",
+                    "lineNo": to_str(r[i_line]) if 0 <= i_line < len(r) else "",
+                    "product": raw_floor or "(No product)",
+                    "material": mat,
+                    "materialDescription": to_str(r[i_mat_desc]) if 0 <= i_mat_desc < len(r) else "",
+                    "model": model or "(Model blank)",
+                    "cate": raw_type or "(Blank)",
+                    "rejType": "Process",
+                    "price": round(price, 2),
+                    "rejectQty": rej_qty,
+                    "rejectValue": round(rej_val, 2),
+                    "remark": to_str(r[i_remark]) if 0 <= i_remark < len(r) else "(blank)",
+                    "movementType": mov,
+                    "groupName": to_str(r[i_group]) if 0 <= i_group < len(r) else "",
+                    "status": "Active",
+                })
+            print(f"  -> Parsed Part Wise OS&d. (Process only): {len(part_wise)} rows")
+            continue
 
-async function pullFromCloud(silent = false) {
-  if (!settings.cloudUrl || !settings.accessPin) {
-    if (!silent) toast('Set Cloud URL & PIN in Settings first.');
-    return false;
-  }
-  try {
-    document.getElementById('syncStatusText').textContent = 'Pulling from Google Drive...';
-    const res = await fetch(settings.cloudUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ pin: settings.accessPin, action: 'load' })
-    });
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Load failed');
-    if (json.data && json.data.parserVersion === APP_PARSER_VERSION) {
-      state = {
-        ...state, ...json.data,
-        kb: { models: {}, materials: {}, ...(json.data.kb || {}) },
-        osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(json.data.osReport || {}) }
-      };
-      await saveLocalState(); renderAll();
-      document.getElementById('syncStatusText').textContent = `Cloud Pulled (${new Date().toLocaleTimeString()})`;
-      if (!silent) toast('Synced from Google Drive Cloud.');
-    } else if (json.data) {
-      if (json.data.kb) state.kb = { models: {}, materials: {}, ...json.data.kb };
-      document.getElementById('syncStatusText').textContent = 'Skipped stale v1-v3 Cloud cache — loading fresh feed...';
-    }
-    return true;
-  } catch (err) {
-    document.getElementById('syncStatusText').textContent = `Cloud Pull Error: ${err.message}`;
-    if (!silent) toast('Cloud Pull Failed: ' + err.message);
-    return false;
-  }
-}
+        # 3) "Model wise Sumry"
+        if "modelwisesum" in s_low or ("model" in s_low and "sum" in s_low):
+            h_idx, hl = find_header_row(rows, ["model", "unit price"])
+            if h_idx is None:
+                h_idx, hl = find_header_row(rows, ["model", "prod"])
+            if h_idx is None:
+                continue
+            for r in rows[:h_idx]:
+                for c in r:
+                    if isinstance(c, str) and "month" in c.lower() and not month_label:
+                        month_label = parse_month_label(c)
+            i_model = col_index(hl, "model")
+            i_proc_val = col_index(hl, "process value inr", "process value")
+            i_prod_qty = col_index(hl, "ttl prod qty", "prod qty")
+            i_prod_val = col_index(hl, "ttl prod value inr", "ttl prod value", "prod value")
+            i_unit = col_index(hl, "unit price", "unit cost")
+            i_odm = col_index(hl, "odm name", "odm")
+            i_group = col_index(hl, "group name", "group")
 
-async function fetchLatestFeedJson(preferApi = false) {
-  if (preferApi && settings.ghOwner && settings.ghRepo && settings.ghToken) {
-    const apiRes = await fetch(
-      `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/contents/${FEED_URL}?ref=main`,
-      { cache: 'no-store', headers: { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }
-    );
-    if (apiRes.ok) return await apiRes.json();
-  }
-  const res = await fetch(`${FEED_URL}?t=${Date.now()}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error('Feed not found');
-  return await res.json();
-}
+            for r in rows[h_idx + 1 :]:
+                model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
+                if not model or model.lower() in ("total", "summary", "grand total"):
+                    continue
+                model_summary.append({
+                    "model": model,
+                    "groupName": to_str(r[i_group]) if 0 <= i_group < len(r) else "",
+                    "odmName": to_str(r[i_odm]) if 0 <= i_odm < len(r) else "",
+                    "unitPrice": round(to_num(r[i_unit] if 0 <= i_unit < len(r) else 0), 2),
+                    "prodQty": to_num(r[i_prod_qty] if 0 <= i_prod_qty < len(r) else 0),
+                    "prodValue": round(to_num(r[i_prod_val] if 0 <= i_prod_val < len(r) else 0), 2),
+                    "processValue": round(to_num(r[i_proc_val] if 0 <= i_proc_val < len(r) else 0), 2),
+                })
+            print(f"  -> Parsed Model wise Sumry: {len(model_summary)} rows")
 
-function mergeParsedSheets(parsed, respectVerified = true) {
-  let changes = 0;
+    if not model_summary and not part_wise and not date_wise:
+        return None
 
-  if (parsed.modelSummary?.length) {
-    const map = new Map(state.modelSummary.map(m => [m.model.toLowerCase(), m]));
-    for (const m of parsed.modelSummary) { map.set(m.model.toLowerCase(), m); changes++; }
-    state.modelSummary = Array.from(map.values());
-  }
+    family_map = {m["model"].lower(): m["groupName"] for m in model_summary if m.get("groupName")}
+    for p in part_wise:
+        if not p["groupName"]:
+            p["groupName"] = family_map.get(p["model"].lower(), p["model"])
+    for d in date_wise:
+        d["groupName"] = family_map.get(d["model"].lower(), d["model"])
 
-  if (parsed.dateWise?.length) {
-    const map = new Map(state.dateWise.map(d => [d.id, d]));
-    for (const d of parsed.dateWise) {
-      if (respectVerified && state.verifiedUntil && d.date <= state.verifiedUntil) continue;
-      const meta = getModelMeta(d.model);
-      const unitPrice = num(d.unitPrice) || meta.unitPrice;
-      const ttlProd = num(d.ttlProdValue) || (num(d.prod) * unitPrice);
-      map.set(d.id, { ...d, unitPrice, ttlProdValue: ttlProd, groupName: d.groupName || meta.groupName });
-      changes++;
-    }
-    state.dateWise = Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
-  }
+    if not month_label:
+        month_label = mail_date_ist.strftime("%b~%y")
 
-  if (parsed.partWise?.length) {
-    const map = new Map(state.partWise.map(p => [p.id, p]));
-    for (const p of parsed.partWise) {
-      if (!/^process$/i.test(String(p.rejType || '').trim())) continue;
-      if (respectVerified && state.verifiedUntil && p.docDate <= state.verifiedUntil) continue;
-      const prev = map.get(p.id);
-      const matKb = state.kb.materials?.[String(p.material || '').toLowerCase()];
-      const excelProd = String(p.product || '').trim();
-      const excelCate = String(p.cate || '').trim();
-      const fam = getModelMeta(p.model).groupName || String(p.groupName || '').trim() || p.model;
-
-      map.set(p.id, {
-        ...p,
-        groupName: fam,
-        product: prev?.product && prev.product !== '(No product)' ? prev.product : (excelProd && excelProd !== '(No product)' ? excelProd : (matKb?.product || '(No product)')),
-        cate: prev?.cate && prev.cate !== '(Blank)' ? prev.cate : (excelCate && excelCate !== '(Blank)' ? excelCate : (matKb?.cate || '(Blank)')),
-        lineNo: prev?.lineNo || p.lineNo,
-        status: prev?.status || p.status || 'Active',
-        remark: prev?.remark || p.remark || '(blank)'
-      });
-      changes++;
-    }
-    state.partWise = Array.from(map.values()).sort((a, b) => b.docDate.localeCompare(a.docDate));
-  }
-  return changes;
-}
-
-async function syncFromFeed(manual = false, preferApi = false) {
-  try {
-    const feed = await fetchLatestFeedJson(preferApi);
-    const snaps = Object.values(feed.snapshots || {}).sort((a, b) => a.date.localeCompare(b.date));
-    let totalMerged = 0;
-    for (const snap of snaps) {
-      if (snap.parserVersion !== APP_PARSER_VERSION) continue;
-      if (state.verifiedUntil && snap.date <= state.verifiedUntil) continue;
-      totalMerged += mergeParsedSheets(snap, true);
-    }
-    if (totalMerged > 0) {
-      recalculateReportFrom3Sheets(true);
-      await saveLocalState(); renderAll();
-      if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
-      if (manual) toast('Synced latest mail feed.');
-    } else if (manual) toast('Feed checked — no new v4 mail snapshots yet (upload Excel or update fetch_email_osd.py & click Fetch Mail Now).');
-  } catch (err) {
-    if (manual) toast('Feed sync skipped/offline.');
-  }
-}
-
-async function triggerFetchMailNow() {
-  if (!settings.ghOwner || !settings.ghRepo || !settings.ghToken) {
-    toast('Add GitHub Repo & PAT in Settings to trigger mail fetch.');
-    openSettings(); return;
-  }
-  const btn = document.getElementById('btnFetchMailNow');
-  const statusEl = document.getElementById('syncStatusText');
-  const headers = { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-
-  try {
-    btn.disabled = true; btn.textContent = 'Fetching Mail...';
-    statusEl.textContent = 'Triggering Gmail fetch workflow...';
-    const dispatchedAt = Date.now() - 5000;
-
-    const dispRes = await fetch(
-      `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/dispatches`,
-      { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) }
-    );
-    if (!dispRes.ok) throw new Error(`Dispatch failed (${dispRes.status})`);
-
-    toast('Gmail fetch started...');
-    for (let i = 0; i < 24; i++) {
-      await new Promise(r => setTimeout(r, 4000));
-      statusEl.textContent = `Reading Gmail & 3 Excel sheets... (${(i + 1) * 4}s)`;
-      const runsRes = await fetch(`https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/runs?per_page=1`, { cache: 'no-store', headers });
-      if (!runsRes.ok) continue;
-      const latest = (await runsRes.json()).workflow_runs?.[0];
-      if (latest && new Date(latest.created_at).getTime() >= dispatchedAt && latest.status === 'completed') {
-        if (latest.conclusion !== 'success') throw new Error(`Workflow status: ${latest.conclusion}`);
-        break;
-      }
-    }
-    await syncFromFeed(true, true);
-    statusEl.textContent = `Mail synced (${new Date().toLocaleTimeString()})`;
-  } catch (err) {
-    statusEl.textContent = 'Fetch Mail Error';
-    toast('Fetch Mail Error: ' + err.message);
-  } finally {
-    btn.disabled = false; btn.textContent = 'Fetch Mail Now';
-  }
-}
-
-function isWithinIstSyncWindow() {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
-  const mins = parseInt(parts.find(p => p.type === 'hour').value, 10) * 60 + parseInt(parts.find(p => p.type === 'minute').value, 10);
-  return mins >= 600 && mins <= 795;
-}
-setInterval(() => { if (isWithinIstSyncWindow()) syncFromFeed(false, Boolean(settings.ghToken)); }, 5 * 60 * 1000);
-
-// ===================== EXCEL / .EML / OCR IMPORTS =====================
-function handleExcelUpload(e) {
-  const file = e.target.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (evt) => {
-    const wb = XLSX.read(evt.target.result, { type: 'array', cellDates: true });
-    await ingestWorkbook(wb, file.name);
-    e.target.value = '';
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function findHeaderInAoa(aoa, requiredWords) {
-  for (let i = 0; i < Math.min(25, aoa.length); i++) {
-    const cells = aoa[i].map(c => String(c || '').trim().toLowerCase().replace(/\s+/g, ' '));
-    if (requiredWords.every(req => cells.some(c => c.includes(req)))) return { idx: i, headers: cells };
-  }
-  return { idx: -1, headers: [] };
-}
-
-function findCol(hl, ...candidates) {
-  for (const cand of candidates) {
-    const exact = hl.findIndex(h => h === cand);
-    if (exact !== -1) return exact;
-  }
-  for (const cand of candidates) {
-    const sub = hl.findIndex(h => h.includes(cand));
-    if (sub !== -1) return sub;
-  }
-  return -1;
-}
-
-async function ingestWorkbook(wb, filename) {
-  const parsed = { modelSummary: [], partWise: [], dateWise: [] };
-  const today = new Date().toISOString().slice(0, 10);
-  const yearMatch = filename.match(/(20\d{2})/);
-  const refYear = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
-  let osdUpdated = false;
-
-  for (const sheetName of wb.SheetNames) {
-    const ws = wb.Sheets[sheetName];
-    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-    if (!aoa.length) continue;
-    const sLow = sheetName.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-    // 0. Direct OS&D Report Wk*.xlsx upload
-    const osdHead = findHeaderInAoa(aoa, ['index', 'wk1']);
-    if (osdHead.idx !== -1) {
-      const hdr = aoa[osdHead.idx].map(c => String(c || '').trim());
-      const prodRow = aoa.find(r => String(r[1] || r[0] || '').toLowerCase().includes('production value'));
-      const procRow = aoa.find(r => String(r[1] || r[0] || '').toLowerCase().includes('process value'));
-      if (prodRow && procRow) {
-        hdr.forEach((colName, ci) => {
-          if (/^(Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Jan|Feb|Mar)[_~]\d{2,4}$/i.test(colName)) {
-            if (!state.osReport.months.includes(colName)) state.osReport.months.push(colName);
-            state.osReport.periodData[colName] = { prod: num(prodRow[ci]), proc: num(procRow[ci]) };
-            osdUpdated = true;
-          } else if (/^Wk\d+$/i.test(colName)) {
-            if (!state.osReport.weeks.includes(colName)) state.osReport.weeks.push(colName);
-            state.osReport.periodData[colName] = { prod: num(prodRow[ci]), proc: num(procRow[ci]) };
-            osdUpdated = true;
-          }
-        });
-      }
-      continue;
+    file_hash = hashlib.sha256(xlsx_bytes).hexdigest()[:16]
+    return {
+        "parserVersion": PARSER_VERSION,
+        "snapshotKey": month_label,
+        "date": snap_date,
+        "monthLabel": month_label,
+        "subject": subject,
+        "filename": filename,
+        "fileHash": file_hash,
+        "fetchedAt": datetime.now(IST).isoformat(),
+        "modelSummary": model_summary,
+        "partWise": part_wise,
+        "dateWise": date_wise,
     }
 
-    // 1. STRICTLY "Date wise"
-    if (sLow.startsWith('datewise')) {
-      const dwHead = findHeaderInAoa(aoa, ['date', 'model', 'process']);
-      if (dwHead.idx === -1) continue;
-      const hl = dwHead.headers;
-      const cDate = findCol(hl, 'date'), cModel = findCol(hl, 'model');
-      const cProcInr = findCol(hl, 'process inr', 'process value'), cProcQty = findCol(hl, 'process rej qty');
-      const cProd = findCol(hl, 'prod'), cUnit = findCol(hl, 'unit price', 'unit cost');
-      const cTtl = findCol(hl, 'ttl value (e*f)', 'ttl value', 'total value');
 
-      for (let r = dwHead.idx + 1; r < aoa.length; r++) {
-        const row = aoa[r], model = String(row[cModel] || '').trim();
-        if (!model || ['total', 'summary', 'grand total'].includes(model.toLowerCase())) continue;
-        const dStr = normalizeDate(row[cDate], today, refYear);
-        const prodQty = num(row[cProd]), unitPrice = num(row[cUnit]);
-        let ttlVal = num(row[cTtl]);
-        if (ttlVal === 0 && prodQty !== 0 && unitPrice > 0) ttlVal = prodQty * unitPrice;
-        parsed.dateWise.push({
-          id: `${dStr}|${model}`, date: dStr, model,
-          processInr: num(row[cProcInr]), processRejQty: num(row[cProcQty]),
-          prod: prodQty, unitPrice, ttlProdValue: ttlVal
-        });
-      }
-      continue;
-    }
-
-    // 2. STRICTLY "Part Wise OS&d."
-    if (sLow.includes('partwiseos')) {
-      let pwHead = findHeaderInAoa(aoa, ['material', 'model', 'rej type']);
-      if (pwHead.idx === -1) pwHead = findHeaderInAoa(aoa, ['material', 'reject']);
-      if (pwHead.idx === -1) continue;
-      const hl = pwHead.headers;
-      const cDate = findCol(hl, 'doc date', 'date'), cSloc = findCol(hl, 'storage location', 'storage');
-      const cPlant = findCol(hl, 'plant'), cShift = findCol(hl, 'shift');
-      const cLine = findCol(hl, 'line no', 'line'), cFloor = findCol(hl, 'floor');
-      const cMat = findCol(hl, 'material'), cDesc = findCol(hl, 'material description', 'description');
-      const cModel = findCol(hl, 'model'), cType = findCol(hl, 'type');
-      const cRejType = findCol(hl, 'rej type', 'rejection type'), cPrice = findCol(hl, 'price');
-      const cQty = findCol(hl, 'reject qty', 'rej qty'), cVal = findCol(hl, 'reject value', 'rej value');
-      const cRem = findCol(hl, 'remark'), cMov = findCol(hl, 'movement type', 'movement');
-      const cGrp = findCol(hl, 'group name', 'group');
-
-      for (let r = pwHead.idx + 1; r < aoa.length; r++) {
-        const row = aoa[r], model = String(row[cModel] || '').trim(), mat = String(row[cMat] || '').trim();
-        if (!model && !mat) continue;
-        if (['total', 'summary', 'grand total'].includes(model.toLowerCase())) continue;
-        const rejType = String(row[cRejType] || '').trim();
-        if (!/^process$/i.test(rejType)) continue;
-
-        const dStr = normalizeDate(row[cDate], today, refYear);
-        const rawFloor = String(row[cFloor] || '').trim(), rawType = String(row[cType] || '').trim();
-        const price = num(row[cPrice]), rejQty = num(row[cQty]);
-        let rejVal = num(row[cVal]);
-        if (rejVal === 0 && price > 0 && rejQty !== 0) rejVal = price * rejQty;
-        const mov = String(row[cMov] || '').trim();
-
-        parsed.partWise.push({
-          id: `${dStr}|${r + 1}|${mat}|${model}|${rejQty}|${mov}`, docDate: dStr,
-          storageLocation: String(row[cSloc] || '').trim(), plant: String(row[cPlant] || '').trim(),
-          shift: String(row[cShift] || '').trim(), lineNo: String(row[cLine] || '').trim(),
-          product: rawFloor || '(No product)', material: mat,
-          materialDescription: String(row[cDesc] || '').trim(),
-          model: model || '(Model blank)', cate: rawType || '(Blank)', rejType: 'Process',
-          price, rejectQty: rejQty, rejectValue: rejVal,
-          remark: String(row[cRem] || '').trim() || '(blank)',
-          movementType: mov, groupName: String(row[cGrp] || '').trim(), status: 'Active'
-        });
-      }
-      continue;
-    }
-
-    // 3. STRICTLY "Model wise Sumry"
-    if (sLow.includes('modelwisesum') || (sLow.includes('model') && sLow.includes('sum'))) {
-      let msHead = findHeaderInAoa(aoa, ['model', 'unit price']);
-      if (msHead.idx === -1) msHead = findHeaderInAoa(aoa, ['model', 'prod']);
-      if (msHead.idx === -1) continue;
-      const hl = msHead.headers;
-      const cModel = findCol(hl, 'model'), cGrp = findCol(hl, 'group name', 'group');
-      const cOdm = findCol(hl, 'odm name', 'odm'), cUnit = findCol(hl, 'unit price', 'unit cost');
-      const cQty = findCol(hl, 'ttl prod qty', 'prod qty'), cProdV = findCol(hl, 'ttl prod value inr', 'ttl prod value', 'prod value');
-      const cProcV = findCol(hl, 'process value inr', 'process value');
-
-      for (let r = msHead.idx + 1; r < aoa.length; r++) {
-        const row = aoa[r], model = String(row[cModel] || '').trim();
-        if (!model || ['total', 'summary', 'grand total'].includes(model.toLowerCase())) continue;
-        parsed.modelSummary.push({
-          model, groupName: String(row[cGrp] || '').trim(), odmName: String(row[cOdm] || '').trim(),
-          unitPrice: num(row[cUnit]), prodQty: num(row[cQty]), prodValue: num(row[cProdV]), processValue: num(row[cProcV])
-        });
-      }
-    }
-  }
-
-  if (!parsed.modelSummary.length && !parsed.partWise.length && !parsed.dateWise.length && !osdUpdated) {
-    toast('No Model wise Sumry / Date wise / Part Wise OS&d. sheets found.'); return;
-  }
-
-  if (parsed.partWise.length) state.partWise = [];
-  if (parsed.dateWise.length) state.dateWise = [];
-  if (parsed.modelSummary.length) state.modelSummary = [];
-
-  mergeParsedSheets(parsed, false);
-  recalculateReportFrom3Sheets(true);
-  await saveLocalState(); renderAll(); pushToCloud(true);
-  toast(osdUpdated ? `Synced OS&D baseline from ${filename}!` : `Imported ${filename}: Sumry=${parsed.modelSummary.length}, PartWise(Process)=${parsed.partWise.length}, DateWise=${parsed.dateWise.length}`);
-}
-
-function handleEmlUpload(e) {
-  const file = e.target.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (evt) => {
-    const match = evt.target.result.match(/Content-Type:[^\n]*(?:spreadsheetml|ms-excel|octet-stream)[\s\S]*?Content-Transfer-Encoding:\s*base64\s+([\s\S]*?)\r?\n--/i);
-    if (match?.[1]) {
-      const bin = atob(match[1].replace(/\s+/g, '')); const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      await ingestWorkbook(XLSX.read(arr, { type: 'array', cellDates: true }), file.name);
-    } else toast('No .xlsx attachment inside .eml');
-    e.target.value = '';
-  };
-  reader.readAsText(file);
-}
-document.addEventListener('paste', async (e) => {
-  for (const it of (e.clipboardData?.items || [])) if (it.type.startsWith('image/')) await processOcrImage(it.getAsFile());
-});
-function handleImageUpload(e) { if (e.target.files[0]) processOcrImage(e.target.files[0]); e.target.value = ''; }
-async function processOcrImage(blob) {
-  toast('Running OCR...');
-  try {
-    const res = await Tesseract.recognize(blob, 'eng');
-    const today = new Date().toISOString().slice(0, 10); let added = 0;
-    for (const ln of res.data.text.split('\n').map(l => l.trim()).filter(Boolean)) {
-      const m = ln.match(/^([A-Za-z0-9\-\s]{3,28})\s+([\d,.]+)\s+([\d,.]+)/);
-      if (m) {
-        state.dateWise.unshift({ id: `${today}|${m[1].trim()}`, date: today, model: m[1].trim(), processInr: num(m[2]), processRejQty: 0, prod: 0, unitPrice: 0, ttlProdValue: num(m[3]) });
-        added++;
-      }
-    }
-    if (added) { recalculateReportFrom3Sheets(true); await saveLocalState(); renderAll(); toast(`OCR added ${added} rows.`); }
-    else toast('OCR finished — no numeric rows matched.');
-  } catch (err) { toast('OCR failed: ' + err.message); }
-}
-
-// ===================== FILTERED DATA & ROLLUPS =====================
-function getFilteredPartWise() {
-  const from = document.getElementById('filterFromDate')?.value || '';
-  const to = document.getElementById('filterToDate')?.value || '';
-  return state.partWise.filter(p => {
-    if (p.status !== 'Active') return false;
-    if (!/^process$/i.test(String(p.rejType || '').trim())) return false;
-    if (from && p.docDate < from) return false;
-    if (to && p.docDate > to) return false;
-    return true;
-  });
-}
-function getFilteredDateWise() {
-  const from = document.getElementById('filterFromDate')?.value || '';
-  const to = document.getElementById('filterToDate')?.value || '';
-  return state.dateWise.filter(d => (!from || d.date >= from) && (!to || d.date <= to));
-}
-function onFilterDatesChanged() {
-  renderKpis(); renderDashboard(); renderSummaryTable(); renderModelDetail(); renderDateFamilyLossTab(); renderDateWiseAndSumry();
-}
-function onGroupByChange() {
-  selectedPairKey = ''; renderSummaryTable(); renderModelDetail();
-}
-
-function computeProductStats(dwList, pwList) {
-  const byProd = {
-    'Earbuds':{qty:0,prod:0,proc:0}, 'Charging Case':{qty:0,prod:0,proc:0}, 'Headphone':{qty:0,prod:0,proc:0},
-    'Smart Watch':{qty:0,prod:0,proc:0}, 'DashCam':{qty:0,prod:0,proc:0}, 'Power Bank':{qty:0,prod:0,proc:0}
-  };
-  let totalProd = 0, totalProc = 0, totalQty = 0;
-  for (const d of dwList) {
-    const pv = num(d.ttlProdValue) || (num(d.prod) * (num(d.unitPrice) || getModelMeta(d.model).unitPrice));
-    const bucket = getModelMeta(d.model).prodBucket;
-    totalProd += pv; totalProc += num(d.processInr); totalQty += num(d.prod);
-    if (byProd[bucket]) { byProd[bucket].prod += pv; byProd[bucket].qty += num(d.prod); }
-  }
-  byProd['Charging Case'].prod = byProd['Earbuds'].prod;
-  byProd['Charging Case'].qty = byProd['Earbuds'].qty;
-  for (const p of pwList) {
-    const bucket = mapFloorToLossBucket(p.product);
-    if (bucket && byProd[bucket]) byProd[bucket].proc += num(p.rejectValue);
-  }
-  return { byProd, totalProd, totalProc, totalQty };
-}
-
-function commitFilteredDatesToWeek() {
-  const wk = document.getElementById('targetWeekInput').value.trim();
-  if (!wk) return toast('Enter target week e.g. Wk38');
-  const dw = getFilteredDateWise(), pw = getFilteredPartWise();
-  if (!dw.length && !pw.length) return toast('No rows in selected From/To range.');
-  const { byProd, totalProd, totalProc } = computeProductStats(dw, pw);
-  if (!state.osReport.weeks.includes(wk)) state.osReport.weeks.push(wk);
-  state.osReport.periodData[wk] = { prod: totalProd, proc: totalProc };
-  state.osReport.weeklyLossData[wk] = {};
-  for (const pName of ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank']) {
-    const d = byProd[pName];
-    state.osReport.weeklyLossData[wk][pName] = d.prod > 0 ? Number(((d.proc / d.prod) * 100).toFixed(2)) : 0;
-  }
-  state.osReport.weeklyLossData[wk]['Overall'] = totalProd > 0 ? Number(((totalProc / totalProd) * 100).toFixed(2)) : 0;
-  saveLocalState(); renderScrapMatrix(); renderLossReport();
-  toast(`Committed Prod ₹${fmtINR(totalProd)} & Process ₹${fmtINR(totalProc)} into ${wk}!`);
-}
-
-function recalculateReportFrom3Sheets(silent = false) {
-  const protectWk37 = document.getElementById('preserveWk37')?.checked ?? true;
-  const dwList = getFilteredDateWise(), pwList = getFilteredPartWise();
-  const dwByM = {}, pwByM = {}, dwByW = {}, pwByW = {};
-  dwList.forEach(d => { (dwByM[inferMonthLabel(d.date)] ||= []).push(d); (dwByW[inferFiscalWeek(d.date)] ||= []).push(d); });
-  pwList.forEach(p => { (pwByM[inferMonthLabel(p.docDate)] ||= []).push(p); (pwByW[inferFiscalWeek(p.docDate)] ||= []).push(p); });
-
-  for (const mLbl of new Set([...Object.keys(dwByM), ...Object.keys(pwByM)])) {
-    const isBaselineMonth = BASELINE_OS_REPORT.months.includes(mLbl) && (protectWk37 || mLbl !== 'Dec~26');
-    if (protectWk37 && isBaselineMonth) continue;
-    const { byProd, totalProd, totalProc } = computeProductStats(dwByM[mLbl] || [], pwByM[mLbl] || []);
-    if (!state.osReport.months.includes(mLbl)) state.osReport.months.push(mLbl);
-    if (!state.osReport.lossMonths.includes(mLbl)) state.osReport.lossMonths.push(mLbl);
-    if (totalProd !== 0 || totalProc !== 0) state.osReport.periodData[mLbl] = { prod: totalProd, proc: totalProc };
-    for (const pName of ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank']) {
-      if (byProd[pName].prod > 0) state.osReport.lossData[pName][mLbl] = Number(((byProd[pName].proc / byProd[pName].prod) * 100).toFixed(2));
-    }
-    if (totalProd > 0) state.osReport.lossData['Overall'][mLbl] = Number(((totalProc / totalProd) * 100).toFixed(2));
-  }
-
-  for (const wLbl of new Set([...Object.keys(dwByW), ...Object.keys(pwByW)])) {
-    const wkNum = parseInt(wLbl.replace(/\D/g, ''), 10) || 0;
-    if (protectWk37 && wkNum <= 37) continue;
-    const { byProd, totalProd, totalProc } = computeProductStats(dwByW[wLbl] || [], pwByW[wLbl] || []);
-    if (!state.osReport.weeks.includes(wLbl)) state.osReport.weeks.push(wLbl);
-    if (totalProd !== 0 || totalProc !== 0) state.osReport.periodData[wLbl] = { prod: totalProd, proc: totalProc };
-    state.osReport.weeklyLossData[wLbl] = {};
-    for (const pName of ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank']) {
-      state.osReport.weeklyLossData[wLbl][pName] = byProd[pName].prod > 0 ? Number(((byProd[pName].proc / byProd[pName].prod) * 100).toFixed(2)) : 0;
-    }
-    state.osReport.weeklyLossData[wLbl]['Overall'] = totalProd > 0 ? Number(((totalProc / totalProd) * 100).toFixed(2)) : 0;
-  }
-  if (!silent) { saveLocalState(); renderAll(); toast('Wk38+ & Loss Reports recalculated.'); }
-}
-
-function getGroupedPairs() {
-  const mode = document.getElementById('groupByMode')?.value || 'family';
-  const rows = getFilteredPartWise();
-  const pairsMap = new Map();
-  const resolvedRows = [];
-
-  for (const r of rows) {
-    const displayModel = mode === 'family' ? getFamilyForPart(r) : r.model;
-    const prod = String(r.product || '').trim() || '(No product)';
-    const cate = String(r.cate || '').trim() || '(Blank)';
-    const rr = { ...r, displayModel, product: prod, cate };
-    resolvedRows.push(rr);
-    const k = `${displayModel}\u0001${prod}`;
-    if (!pairsMap.has(k)) pairsMap.set(k, { key: k, model: displayModel, product: prod, rows: [] });
-    pairsMap.get(k).rows.push(rr);
-  }
-
-  const pairs = Array.from(pairsMap.values()).sort((a, b) => a.model.localeCompare(b.model) || a.product.localeCompare(b.product));
-  const used = new Set(['Raw Data', 'Summary', 'OS&D Report', 'Dashboard Summary', 'Date & Family Loss']);
-  pairs.forEach(p => {
-    let base = `${p.model} (${p.product})`.replace(/[\\\/\?\*\[\]:]/g, '-').trim().slice(0, 31);
-    let name = base, k = 1;
-    while (used.has(name.toLowerCase()) || used.has(name)) {
-      const suf = '_' + k++; name = base.slice(0, 31 - suf.length) + suf;
-    }
-    used.add(name); used.add(name.toLowerCase());
-    p.sheetName = name;
-  });
-  return { rows: resolvedRows, pairs };
-}
-
-// ===================== RENDERING =====================
-function renderAll() {
-  document.getElementById('verifiedUntilInput').value = state.verifiedUntil || '';
-  const safe = fn => { try { fn(); } catch (e) { console.error(fn.name, e); } };
-  safe(renderKpis);
-  safe(renderDashboard);
-  safe(renderSummaryTable);
-  safe(renderModelDetail);
-  safe(renderDateFamilyLossTab);
-  safe(renderScrapMatrix);
-  safe(renderLossReport);
-  safe(renderPartWise);
-  safe(renderDateWiseAndSumry);
-}
-
-function renderKpis() {
-  const dw = getFilteredDateWise(), pw = getFilteredPartWise();
-  const { byProd, totalProd, totalProc } = computeProductStats(dw, pw);
-  const pwVal = pw.reduce((s, p) => s + num(p.rejectValue), 0);
-  const ebRate = byProd['Earbuds'].prod > 0 ? (byProd['Earbuds'].proc / byProd['Earbuds'].prod) * 100 : 0;
-  const ccRate = byProd['Charging Case'].prod > 0 ? (byProd['Charging Case'].proc / byProd['Charging Case'].prod) * 100 : 0;
-
-  document.getElementById('kpiCards').innerHTML = `
-    <div class="card"><div class="lbl">Production Value (Date wise)</div><div class="val">₹${fmtINR(totalProd)}</div><div class="sub">${dw.length} Date-Model rows</div></div>
-    <div class="card"><div class="lbl">Process Scrap (Date wise)</div><div class="val" style="color:var(--amber)">₹${fmtINR(totalProc)}</div><div class="sub">Overall Loss %: <b>${totalProd > 0 ? ((totalProc/totalProd)*100).toFixed(2) : '0.00'}%</b></div></div>
-    <div class="card"><div class="lbl">Earbuds Loss Rate</div><div class="val" style="color:var(--accent)">${ebRate.toFixed(2)}%</div><div class="sub">Scrap: ₹${fmtINR(byProd['Earbuds'].proc)}</div></div>
-    <div class="card"><div class="lbl">Charging Case Loss Rate</div><div class="val" style="color:var(--green)">${ccRate.toFixed(2)}%</div><div class="sub">Scrap: ₹${fmtINR(byProd['Charging Case'].proc)}</div></div>
-    <div class="card"><div class="lbl">Part Wise Rows (No RMD)</div><div class="val">${pw.length}</div><div class="sub">Net Value: ₹${fmtINR(pwVal)}</div></div>
-  `;
-}
-
-function renderDashboard() {
-  const dw = getFilteredDateWise(), pw = getFilteredPartWise();
-  const { byProd, totalProd, totalProc, totalQty } = computeProductStats(dw, pw);
-  const totalPwVal = pw.reduce((s, p) => s + num(p.rejectValue), 0) || 1;
-
-  const prodRows = ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank'].map(k => {
-    const d = byProd[k];
-    const rate = d.prod > 0 ? (d.proc / d.prod) * 100 : 0;
-    const share = (d.proc / totalPwVal) * 100;
-    return `<tr>
-      <td class="sticky-col left"><a class="hlink" onclick="jumpToSummaryFilter('${escAttr(k==='Earbuds'?'Bud':(k==='Charging Case'?'Charging':k))}')">${k}</a></td>
-      <td>${fmtINR(d.qty)}</td><td>₹${fmtINR(d.prod)}</td><td><b>₹${fmtINR(d.proc)}</b></td>
-      <td><span class="pill ${rate > 1 ? 'bad' : (rate > 0.3 ? 'warn' : 'ok')}">${rate.toFixed(2)}%</span></td>
-      <td>${share.toFixed(1)}%</td>
-    </tr>`;
-  }).join('');
-  const ovRate = totalProd > 0 ? (totalProc / totalProd) * 100 : 0;
-  document.getElementById('dashProductBody').innerHTML = prodRows + `
-    <tr style="background:#0b1220;font-weight:700;">
-      <td class="sticky-col left">Overall</td><td>${fmtINR(totalQty)}</td><td>₹${fmtINR(totalProd)}</td>
-      <td>₹${fmtINR(totalProc)}</td><td>${ovRate.toFixed(2)}%</td><td>100.0%</td>
-    </tr>`;
-
-  const byFloor = {}, byType = {}, byLine = {}, byMat = {};
-  for (const p of pw) {
-    const fl = p.product || '(No product)', ty = p.cate || '(Blank)', ln = p.lineNo || '(Blank)', fam = getFamilyForPart(p);
-    byFloor[fl] ||= { k: fl, n: 0, q: 0, v: 0 }; byFloor[fl].n++; byFloor[fl].q += num(p.rejectQty); byFloor[fl].v += num(p.rejectValue);
-    byType[ty] ||= { k: ty, n: 0, q: 0, v: 0 }; byType[ty].n++; byType[ty].q += num(p.rejectQty); byType[ty].v += num(p.rejectValue);
-    byLine[ln] ||= { k: ln, meta: `${p.plant} ${p.shift}`.trim(), q: 0, v: 0, fams: {} };
-    byLine[ln].q += num(p.rejectQty); byLine[ln].v += num(p.rejectValue); byLine[ln].fams[fam] = (byLine[ln].fams[fam] || 0) + num(p.rejectValue);
-    const mk = `${p.material}|${fam}`;
-    byMat[mk] ||= { desc: p.materialDescription, fam, fl, ty, lines: new Set(), price: p.price, q: 0, v: 0 };
-    byMat[mk].lines.add(ln); byMat[mk].q += num(p.rejectQty); byMat[mk].v += num(p.rejectValue);
-  }
-
-  document.getElementById('dashFloorBody').innerHTML = Object.values(byFloor).sort((a, b) => b.v - a.v).map(x => `
-    <tr><td class="sticky-col left"><a class="hlink" onclick="jumpToSummaryFilter('${escAttr(x.k)}')">${esc(x.k)}</a></td>
-    <td>${x.n}</td><td>${fmtINR(x.q)}</td><td><b>₹${fmtINR(x.v)}</b></td><td>${((x.v/totalPwVal)*100).toFixed(1)}%</td></tr>
-  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No data</td></tr>';
-
-  document.getElementById('dashTypeBody').innerHTML = Object.values(byType).sort((a, b) => b.v - a.v).map(x => `
-    <tr><td class="sticky-col left"><a class="hlink" onclick="jumpToPartWiseType('${escAttr(x.k)}')">${esc(x.k)}</a></td>
-    <td>${x.n}</td><td>${fmtINR(x.q)}</td><td><b>₹${fmtINR(x.v)}</b></td><td>${((x.v/totalPwVal)*100).toFixed(1)}%</td></tr>
-  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No data</td></tr>';
-
-  document.getElementById('dashLineBody').innerHTML = Object.values(byLine).sort((a, b) => b.v - a.v).slice(0, 15).map(l => {
-    const topF = Object.entries(l.fams).sort((a, b) => b[1] - a[1])[0];
-    return `<tr><td class="sticky-col left"><a class="hlink" onclick="jumpToPartWiseSearch('${escAttr(l.k)}')">${esc(l.k)}</a></td>
-    <td class="left">${esc(l.meta)}</td><td class="left">${topF ? esc(topF[0] + ' (₹' + fmtINR(topF[1]) + ')') : '-'}</td>
-    <td>${fmtINR(l.q)}</td><td><b>₹${fmtINR(l.v)}</b></td></tr>`;
-  }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No data</td></tr>';
-
-  document.getElementById('dashMatBody').innerHTML = Object.values(byMat).sort((a, b) => b.v - a.v).slice(0, 15).map(m => `
-    <tr><td class="sticky-col left"><a class="hlink" onclick="openPairSheet('${escAttr(m.fam + '\u0001' + m.fl)}','${escAttr(m.ty)}')">${esc(m.desc)}</a></td>
-    <td class="left">${esc(m.fam)}</td><td class="left">${esc(m.fl)}</td><td class="left">${esc(m.ty)}</td>
-    <td>${esc([...m.lines].join(', '))}</td><td>${fmtDec(m.price)}</td><td>${fmtINR(m.q)}</td><td><b>₹${fmtINR(m.v)}</b></td></tr>
-  `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No data</td></tr>';
-}
-
-function jumpToSummaryFilter(txt) {
-  document.getElementById('sumSearch').value = txt; renderSummaryTable();
-  switchTab('tabSummary', document.querySelectorAll('.tab-btn')[1]);
-}
-function jumpToPartWiseType(ty) {
-  renderPartWise(); document.getElementById('pwCateFilter').value = ty; renderPartWise();
-  switchTab('tabPartWise', document.querySelectorAll('.tab-btn')[5]);
-}
-function jumpToPartWiseSearch(txt) {
-  document.getElementById('pwSearch').value = txt; renderPartWise();
-  switchTab('tabPartWise', document.querySelectorAll('.tab-btn')[5]);
-}
-
-function renderSummaryTable() {
-  const tbl = document.getElementById('summaryTable');
-  const { rows, pairs } = getGroupedPairs();
-  if (!rows.length) {
-    document.getElementById('summaryPeriodLbl').textContent = '';
-    tbl.innerHTML = '<tbody><tr><td class="left" style="padding:20px;color:var(--muted);">No Process rows loaded yet. Upload Excel or click Fetch Mail Now.</td></tr></tbody>';
-    return;
-  }
-  const dates = rows.map(r => r.docDate).sort();
-  document.getElementById('summaryPeriodLbl').textContent = `Period: ${fmtDDMmmYYYY(dates[0])} to ${fmtDDMmmYYYY(dates[dates.length - 1])}`;
-
-  const q = document.getElementById('sumSearch').value.toLowerCase();
-  const cats = [...new Set(rows.map(r => r.cate))].sort();
-  const filteredPairs = pairs.filter(p => !q || `${p.model} ${p.product} ${p.rows.map(x => x.cate).join(' ')}`.toLowerCase().includes(q));
-  const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
-  const uniq = (a, k) => [...new Set(a.map(r => r[k]))].sort().join(', ');
-
-  tbl.innerHTML = `
-    <thead>
-      <tr>
-        <th class="sticky-col left">Sr No</th><th class="left">Model / Family</th><th class="left">Product (Floor)</th>
-        <th class="left">Categories Involved (Type)</th><th>Rej Type</th><th>Sum of Reject Qty</th><th>Sum of Reject Value</th>
-        ${cats.map(c => `<th>${esc(c)}</th>`).join('')}
-      </tr>
-    </thead>
-    <tbody>
-      ${filteredPairs.map((p, i) => `
-        <tr>
-          <td class="sticky-col left">${i + 1}</td>
-          <td class="left"><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}')">${esc(p.model)}</a></td>
-          <td class="left"><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}')">${esc(p.product)}</a></td>
-          <td class="left"><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}')">${esc(uniq(p.rows, 'cate'))}</a></td>
-          <td>${esc(uniq(p.rows, 'rejType'))}</td>
-          <td><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}')">${fmtINR(sum(p.rows, 'rejectQty'))}</a></td>
-          <td><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}')"><b>${fmtINR(sum(p.rows, 'rejectValue'))}</b></a></td>
-          ${cats.map(c => {
-            const val = sum(p.rows.filter(x => x.cate === c), 'rejectValue');
-            return val !== 0
-              ? `<td><a class="hlink" onclick="openPairSheet('${escAttr(p.key)}','${escAttr(c)}')">${fmtINR(val)}</a></td>`
-              : '<td>0</td>';
-          }).join('')}
-        </tr>`).join('')}
-      <tr style="background:#0b1220;font-weight:700;">
-        <td class="sticky-col left"></td><td class="left">Grand Total</td><td></td><td></td><td></td>
-        <td>${fmtINR(sum(rows, 'rejectQty'))}</td><td>${fmtINR(sum(rows, 'rejectValue'))}</td>
-        ${cats.map(c => `<td>${fmtINR(sum(rows.filter(x => x.cate === c), 'rejectValue'))}</td>`).join('')}
-      </tr>
-    </tbody>`;
-}
-
-function openPairSheet(key, highlightCate = '') {
-  selectedPairKey = key; selectedHighlightCate = highlightCate;
-  document.getElementById('detailCateFilter').value = highlightCate;
-  renderModelDetail();
-  switchTab('tabModelDetail', document.querySelectorAll('.tab-btn')[2]);
-}
-
-function renderModelDetail() {
-  const { pairs } = getGroupedPairs();
-  const sel = document.getElementById('pairSelect'), box = document.getElementById('pairDetailContainer');
-  if (!pairs.length) { sel.innerHTML = ''; box.innerHTML = '<div class="panel-box" style="color:var(--muted);">No sheets yet.</div>'; return; }
-  if (!selectedPairKey || !pairs.some(p => p.key === selectedPairKey)) selectedPairKey = pairs[0].key;
-  sel.innerHTML = pairs.map(p => `<option value="${escAttr(p.key)}" ${p.key === selectedPairKey ? 'selected' : ''}>${esc(p.model)} (${esc(p.product)})</option>`).join('');
-
-  const pair = pairs.find(p => p.key === selectedPairKey), a = pair.rows;
-  const hl = selectedHighlightCate.trim().toLowerCase();
-  const sum = (arr, k) => arr.reduce((s, r) => s + num(r[k]), 0);
-  const uniq = (arr, k) => [...new Set(arr.map(r => String(r[k] ?? '')))].sort();
-  const cs = uniq(a, 'cate'), ls = uniq(a, 'lineNo'), ds = uniq(a, 'docDate'), rm = uniq(a, 'remark');
-
-  document.getElementById('pairMetaLbl').textContent = `Sheet: ${pair.sheetName} | Rows: ${a.length} | Net Reject Value: ₹${fmtINR(sum(a, 'rejectValue'))}`;
-
-  const renderMatrix = (title, keys, fld, isDate = false) => `
-    <div class="panel-box"><b>${title}</b>
-      <div class="table-wrap" style="margin-top:8px;"><table>
-        <thead><tr><th class="sticky-col left">Cate</th>${keys.map(k => `<th>${isDate ? fmtDDMmmYYYY(k) : esc(k || '(Blank)')}</th>`).join('')}<th>Grand Total</th></tr></thead>
-        <tbody>
-          ${cs.map(c => `<tr class="${hl && c.toLowerCase()===hl?'hl-row':''}"><td class="sticky-col left">${esc(c)}</td>${keys.map(k => `<td>${fmtINR(sum(a.filter(x => x.cate === c && String(x[fld] ?? '') === k), 'rejectValue'))}</td>`).join('')}<td><b>${fmtINR(sum(a.filter(x => x.cate === c), 'rejectValue'))}</b></td></tr>`).join('')}
-          <tr style="font-weight:700;"><td class="sticky-col left">Grand Total</td>${keys.map(k => `<td>${fmtINR(sum(a.filter(x => String(x[fld] ?? '') === k), 'rejectValue'))}</td>`).join('')}<td>${fmtINR(sum(a, 'rejectValue'))}</td></tr>
-        </tbody></table></div></div>`;
-
-  const det = [];
-  a.forEach(x => { if (!det.some(d => d[0] === x.cate && d[1] === x.materialDescription)) det.push([x.cate, x.materialDescription]); });
-  det.sort((x, y) => String(x[0]).localeCompare(String(y[0])) || String(x[1]).localeCompare(String(y[1])));
-
-  box.innerHTML = `
-    <div class="grid2">${renderMatrix('Line wise Reject Value (by Cate)', ls, 'lineNo')}${renderMatrix('Date wise Reject Value (by Cate)', ds, 'docDate', true)}</div>
-    <div class="grid2">
-      <div>
-        <div class="panel-box"><b>Cate Summary</b><div class="table-wrap" style="margin-top:8px;"><table>
-          <thead><tr><th class="left">Cate</th><th>Sum of Reject Value</th><th>Sum of Reject Qty</th></tr></thead>
-          <tbody>${cs.map(c => { const s = a.filter(x => x.cate === c); return `<tr class="${hl && c.toLowerCase()===hl?'hl-row':''}"><td class="left"><a class="hlink" onclick="selectedHighlightCate='${escAttr(c)}';document.getElementById('detailCateFilter').value='${escAttr(c)}';renderModelDetail();">${esc(c)}</a></td><td>${fmtINR(sum(s,'rejectValue'))}</td><td>${fmtINR(sum(s,'rejectQty'))}</td></tr>`; }).join('')}
-          <tr style="font-weight:700;"><td class="left">Grand Total</td><td>${fmtINR(sum(a,'rejectValue'))}</td><td>${fmtINR(sum(a,'rejectQty'))}</td></tr></tbody></table></div></div>
-        <div class="panel-box"><b>Remarks Summary</b><div class="table-wrap" style="margin-top:8px;"><table>
-          <thead><tr><th class="left">Remarks</th><th>Sum of Reject Value</th></tr></thead>
-          <tbody>${rm.map(r => `<tr><td class="left">${esc(r)}</td><td>${fmtINR(sum(a.filter(x => String(x.remark ?? '') === r),'rejectValue'))}</td></tr>`).join('')}
-          <tr style="font-weight:700;"><td class="left">Grand Total</td><td>${fmtINR(sum(a,'rejectValue'))}</td></tr></tbody></table></div></div>
-      </div>
-      <div class="panel-box"><b>Material Description Breakdown</b><div class="table-wrap" style="margin-top:8px;"><table>
-        <thead><tr><th class="left">Cate</th><th class="left">Material description</th><th>Sum of Reject Value</th><th>Sum of Reject Qty</th><th>Price</th></tr></thead>
-        <tbody>${det.map(([c, d]) => { const s = a.filter(x => x.materialDescription === d); return `<tr class="${hl && c.toLowerCase()===hl?'hl-row':''}"><td class="left">${esc(c)}</td><td class="left">${esc(d)}</td><td>${fmtINR(sum(s,'rejectValue'))}</td><td>${fmtINR(sum(s,'rejectQty'))}</td><td>${fmtDec(sum(s,'price')/s.length)}</td></tr>`; }).join('')}
-        <tr style="font-weight:700;"><td class="left">Grand Total</td><td></td><td>${fmtINR(sum(a,'rejectValue'))}</td><td>${fmtINR(sum(a,'rejectQty'))}</td><td></td></tr></tbody></table></div></div>
-    </div>`;
-}
-
-function buildLossMatrix(dimMode = 'family', timeMode = 'week') {
-  const dw = getFilteredDateWise(), buckets = new Set(), map = {};
-  for (const d of dw) {
-    const meta = getModelMeta(d.model);
-    const keyName = dimMode === 'family' ? (meta.groupName || d.model) : d.model;
-    const bKey = timeMode === 'week' ? inferFiscalWeek(d.date) : d.date;
-    buckets.add(bKey);
-    const pv = num(d.ttlProdValue) || (num(d.prod) * (num(d.unitPrice) || meta.unitPrice));
-    const pr = num(d.processInr);
-    map[keyName] ||= { name: keyName, odm: meta.odmName, prodBucket: meta.prodBucket, totalQty: 0, totalProd: 0, totalProc: 0, byB: {} };
-    map[keyName].totalQty += num(d.prod); map[keyName].totalProd += pv; map[keyName].totalProc += pr;
-    map[keyName].byB[bKey] ||= { prod: 0, proc: 0 };
-    map[keyName].byB[bKey].prod += pv; map[keyName].byB[bKey].proc += pr;
-  }
-  const cols = [...buckets].sort((a, b) => timeMode === 'week' ? (parseInt(a.slice(2)) - parseInt(b.slice(2))) : a.localeCompare(b));
-  return { cols, items: Object.values(map).sort((a, b) => b.totalProc - a.totalProc) };
-}
-
-function renderDateFamilyLossTab() {
-  const dw = getFilteredDateWise(), byDate = {};
-  for (const d of dw) {
-    const meta = getModelMeta(d.model), pv = num(d.ttlProdValue) || (num(d.prod) * (num(d.unitPrice) || meta.unitPrice));
-    byDate[d.date] ||= { date: d.date, models: new Set(), qty: 0, prod: 0, proc: 0 };
-    byDate[d.date].models.add(d.model); byDate[d.date].qty += num(d.prod); byDate[d.date].prod += pv; byDate[d.date].proc += num(d.processInr);
-  }
-  document.getElementById('dailyOverallBody').innerHTML = Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date)).map(x => `
-    <tr>
-      <td class="sticky-col left">${fmtDDMmmYYYY(x.date)}</td><td>${inferFiscalWeek(x.date)}</td><td>${x.models.size}</td>
-      <td>${fmtINR(x.qty)}</td><td>₹${fmtINR(x.prod)}</td><td><b>₹${fmtINR(x.proc)}</b></td>
-      <td><span class="pill ${(x.prod>0 && (x.proc/x.prod)*100 > 1)?'bad':'ok'}">${x.prod > 0 ? ((x.proc/x.prod)*100).toFixed(2) : '0.00'}%</span></td>
-    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No Date wise rows.</td></tr>';
-
-  const dimMode = document.getElementById('lossDimMode').value, timeMode = document.getElementById('lossTimeMode').value;
-  const q = document.getElementById('flSearch').value.toLowerCase();
-  const { cols, items } = buildLossMatrix(dimMode, timeMode);
-  const filtered = items.filter(f => !q || `${f.name} ${f.odm} ${f.prodBucket}`.toLowerCase().includes(q));
-  const tbl = document.getElementById('familyLossTable');
-
-  if (!filtered.length) { tbl.innerHTML = '<tbody><tr><td class="left" style="padding:16px;color:var(--muted);">No Date wise data loaded yet.</td></tr></tbody>'; return; }
-  tbl.innerHTML = `
-    <thead>
-      <tr>
-        <th class="sticky-col left">${dimMode === 'family' ? 'Model Family' : 'Model'}</th>
-        <th class="left">Product</th><th>Total Prod Qty</th><th>Total Prod Value</th><th>Total Process INR</th><th>Overall Loss %</th>
-        ${cols.map(c => `<th>${timeMode === 'date' ? fmtDDMmmYYYY(c) : esc(c)}</th>`).join('')}
-      </tr>
-    </thead>
-    <tbody>
-      ${filtered.map(f => {
-        const ov = f.totalProd > 0 ? (f.totalProc / f.totalProd) * 100 : 0;
-        return `<tr>
-          <td class="sticky-col left"><a class="hlink" onclick="jumpToSummaryFilter('${escAttr(f.name)}')">${esc(f.name)}</a></td>
-          <td class="left">${esc(f.prodBucket)}</td><td>${fmtINR(f.totalQty)}</td><td>₹${fmtINR(f.totalProd)}</td><td><b>₹${fmtINR(f.totalProc)}</b></td>
-          <td><span class="pill ${ov > 2 ? 'bad' : (ov > 0.5 ? 'warn' : 'ok')}">${ov.toFixed(2)}%</span></td>
-          ${cols.map(c => {
-            const b = f.byB[c];
-            if (!b || (b.prod === 0 && b.proc === 0)) return '<td>-</td>';
-            return `<td title="Prod: ₹${fmtINR(b.prod)} | Process: ₹${fmtINR(b.proc)}">${b.prod > 0 ? ((b.proc/b.prod)*100).toFixed(2) + '%' : '₹' + fmtINR(b.proc)}</td>`;
-          }).join('')}
-        </tr>`;
-      }).join('')}
-    </tbody>`;
-}
-
-function renderScrapMatrix() {
-  const tbl = document.getElementById('scrapMatrixTable');
-  const { months, weeks, fy2526, periodData } = state.osReport;
-  const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
-  let fy2627Prod = 0, fy2627Proc = 0;
-  fy2627Months.forEach(m => { const d = periodData[m]; if (d) { fy2627Prod += num(d.prod); fy2627Proc += num(d.proc); } });
-
-  const cols = [
-    { key: 'YY~2025~2026', label: 'YY~2025~2026', data: fy2526, ro: true },
-    { key: 'YY~2026~2027', label: 'YY~2026~2027', data: { prod: fy2627Prod, proc: fy2627Proc }, ro: true },
-    ...months.map(m => ({ key: m, label: m, data: periodData[m] || { prod: 0, proc: 0 } })),
-    ...weeks.map(w => ({ key: w, label: w, data: periodData[w] || { prod: 0, proc: 0 } }))
-  ];
-  const pct = d => num(d.prod) > 0 ? ((num(d.proc) / num(d.prod)) * 100).toFixed(2) + '%' : '';
-  tbl.innerHTML = `
-    <thead><tr><th class="sticky-col left">Index</th>${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr></thead>
-    <tbody>
-      <tr><td class="sticky-col left">Production Value</td>${cols.map(c => c.ro ? `<td><b>${fmtINR(c.data.prod)}</b></td>` : `<td><input class="num-input" type="number" value="${Math.round(num(c.data.prod))}" onchange="editPeriodCell('${escAttr(c.key)}','prod',num(this.value))" /></td>`).join('')}</tr>
-      <tr><td class="sticky-col left">Process value INR</td>${cols.map(c => c.ro ? `<td><b>${fmtINR(c.data.proc)}</b></td>` : `<td><input class="num-input" type="number" value="${Math.round(num(c.data.proc))}" onchange="editPeriodCell('${escAttr(c.key)}','proc',num(this.value))" /></td>`).join('')}</tr>
-      <tr><td class="sticky-col left">Scrap rate %</td>${cols.map(c => `<td><b>${pct(c.data)}</b></td>`).join('')}</tr>
-    </tbody>`;
-}
-function editPeriodCell(key, field, val) {
-  (state.osReport.periodData[key] ||= { prod: 0, proc: 0 })[field] = val;
-  saveLocalState(); renderScrapMatrix();
-}
-function addCustomPeriodCol() {
-  const name = document.getElementById('newColName').value.trim(), type = document.getElementById('newColType').value;
-  if (!name) return;
-  if (type === 'week' && !state.osReport.weeks.includes(name)) state.osReport.weeks.push(name);
-  if (type === 'month' && !state.osReport.months.includes(name)) state.osReport.months.push(name);
-  state.osReport.periodData[name] ||= { prod: 0, proc: 0 };
-  document.getElementById('newColName').value = '';
-  saveLocalState(); renderScrapMatrix();
-}
-
-function renderLossReport() {
-  const tbl = document.getElementById('lossReportTable'), mode = document.getElementById('lossViewMode').value;
-  if (mode === 'week') {
-    const wkKeys = Object.keys(state.osReport.weeklyLossData || {}).sort((a, b) => parseInt(a.slice(2)) - parseInt(b.slice(2)));
-    if (!wkKeys.length) { tbl.innerHTML = '<tbody><tr><td class="left" style="padding:14px;color:var(--muted);">No weekly loss data committed yet.</td></tr></tbody>'; return; }
-    tbl.innerHTML = `
-      <thead><tr><th class="sticky-col left">Product</th>${wkKeys.map(w => `<th>${esc(w)}</th>`).join('')}</tr></thead>
-      <tbody>${LOSS_PRODUCTS_ORDER.map(p => `<tr><td class="sticky-col left">${p}</td>${wkKeys.map(w => `<td>${state.osReport.weeklyLossData[w]?.[p] !== undefined ? state.osReport.weeklyLossData[w][p].toFixed(2) + '%' : ''}</td>`).join('')}</tr>`).join('')}</tbody>`;
-    return;
-  }
-  const { lossMonths, lossData } = state.osReport;
-  tbl.innerHTML = `
-    <thead><tr><th class="sticky-col left">Product</th>${lossMonths.map(m => `<th>${esc(m)}</th>`).join('')}</tr></thead>
-    <tbody>
-      ${LOSS_PRODUCTS_ORDER.map(p => `<tr><td class="sticky-col left">${p}</td>${lossMonths.map(m => {
-        const v = lossData[p]?.[m];
-        return `<td><input class="num-input" style="width:72px;" type="number" step="0.01" value="${v ?? ''}" placeholder="-" onchange="editLossCell('${p}','${escAttr(m)}',this.value)" /></td>`;
-      }).join('')}</tr>`).join('')}
-    </tbody>`;
-}
-function editLossCell(p, m, val) {
-  (state.osReport.lossData[p] ||= {})[m] = val === '' ? undefined : num(val);
-  saveLocalState();
-}
-
-function renderPartWise() {
-  const tbody = document.getElementById('partWiseBody');
-  const pSel = document.getElementById('pwProdFilter'), cSel = document.getElementById('pwCateFilter');
-  const curP = pSel.value, curC = cSel.value;
-  pSel.innerHTML = '<option value="">All Products (Floor)</option>' + [...new Set(state.partWise.map(p => p.product))].sort().map(x => `<option ${x===curP?'selected':''}>${esc(x)}</option>`).join('');
-  cSel.innerHTML = '<option value="">All Types</option>' + [...new Set(state.partWise.map(p => p.cate))].sort().map(x => `<option ${x===curC?'selected':''}>${esc(x)}</option>`).join('');
-
-  const q = document.getElementById('pwSearch').value.toLowerCase();
-  const fDate = document.getElementById('pwDateFilter').value, fStat = document.getElementById('pwStatusFilter').value;
-
-  const list = state.partWise.filter(p => {
-    if (fDate && p.docDate !== fDate) return false;
-    if (curP && p.product !== curP) return false;
-    if (curC && p.cate !== curC) return false;
-    if (fStat && p.status !== fStat) return false;
-    if (q && !`${p.material} ${p.materialDescription} ${p.model} ${getFamilyForPart(p)} ${p.lineNo} ${p.cate} ${p.product}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
-
-  document.getElementById('pwCountLbl').textContent = `Showing ${list.length} Process rows`;
-  tbody.innerHTML = list.slice(0, 500).map(p => `
-    <tr>
-      <td class="sticky-col left">${esc(p.docDate)}</td>
-      <td><select onchange="editPW('${escAttr(p.id)}','status',this.value)">${['Active','Hold','Excluded'].map(s => `<option ${p.status===s?'selected':''}>${s}</option>`).join('')}</select></td>
-      <td><input type="text" list="productListOpts" value="${escAttr(p.product)}" style="width:110px;" onchange="editPW('${escAttr(p.id)}','product',this.value)" /></td>
-      <td><input type="text" list="typeListOpts" value="${escAttr(p.cate)}" style="width:100px;" onchange="editPW('${escAttr(p.id)}','cate',this.value)" /></td>
-      <td><input type="text" value="${escAttr(p.lineNo)}" style="width:65px;" onchange="editPW('${escAttr(p.id)}','lineNo',this.value)" /></td>
-      <td>${esc(p.material)}</td><td class="left">${esc(p.materialDescription)}</td><td class="left">${esc(p.model)}</td>
-      <td class="left"><input type="text" value="${escAttr(getFamilyForPart(p))}" style="width:135px;" onchange="editPW('${escAttr(p.id)}','groupName',this.value)" /></td>
-      <td>${esc(p.rejType)}</td><td>${fmtDec(p.price)}</td><td>${fmtINR(p.rejectQty)}</td>
-      <td><input class="num-input" type="number" step="0.1" value="${p.rejectValue}" onchange="editPW('${escAttr(p.id)}','rejectValue',num(this.value))" /></td>
-      <td>${esc(p.movementType)}</td>
-      <td><input type="text" value="${escAttr(p.remark)}" style="width:110px;" onchange="editPW('${escAttr(p.id)}','remark',this.value)" /></td>
-      <td>${esc(p.plant)}</td><td>${esc(p.shift)}</td>
-    </tr>`).join('') || '<tr><td colspan="17" style="text-align:center;color:var(--muted);padding:20px;">No Part Wise OS&amp;d. Process rows loaded.</td></tr>';
-}
-
-function editPW(id, field, val) {
-  const row = state.partWise.find(p => p.id === id); if (!row) return;
-  row[field] = val;
-  recalculateReportFrom3Sheets(true); saveLocalState();
-  renderKpis(); renderDashboard(); renderSummaryTable(); renderDateFamilyLossTab(); renderScrapMatrix(); renderLossReport();
-}
-
-function renderDateWiseAndSumry() {
-  const dwQ = (document.getElementById('dwFilterTxt')?.value || '').toLowerCase();
-  const msQ = (document.getElementById('msFilterTxt')?.value || '').toLowerCase();
-  const dw = getFilteredDateWise().filter(d => !dwQ || `${d.model} ${getModelMeta(d.model).groupName}`.toLowerCase().includes(dwQ));
-
-  document.getElementById('dateWiseBody').innerHTML = dw.slice(0, 400).map(d => {
-    const meta = getModelMeta(d.model), up = num(d.unitPrice) || meta.unitPrice;
-    const tv = num(d.ttlProdValue) || (num(d.prod) * up);
-    return `<tr>
-      <td class="sticky-col left">${esc(d.date)}</td><td>${inferFiscalWeek(d.date)}</td><td class="left">${esc(d.model)}</td><td class="left">${esc(meta.groupName)}</td>
-      <td>${fmtINR(d.processInr)}</td><td>${fmtINR(d.processRejQty)}</td><td>${fmtINR(d.prod)}</td><td>${fmtDec(up)}</td>
-      <td><b>${fmtINR(tv)}</b></td><td>${tv > 0 ? ((d.processInr/tv)*100).toFixed(2) : '0.00'}%</td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--muted);">No Date wise rows.</td></tr>';
-
-  const ms = state.modelSummary.filter(m => !msQ || `${m.model} ${m.groupName} ${m.odmName}`.toLowerCase().includes(msQ));
-  document.getElementById('modelSumryBody').innerHTML = ms.map(m => `
-    <tr>
-      <td class="sticky-col left">${esc(m.model)}</td><td class="left">${esc(m.groupName)}</td><td class="left">${esc(m.odmName)}</td>
-      <td>${fmtDec(m.unitPrice)}</td><td>${fmtINR(m.prodQty)}</td><td><b>${fmtINR(m.prodValue)}</b></td>
-      <td>${fmtINR(m.processValue)}</td><td>${m.prodValue > 0 ? ((m.processValue/m.prodValue)*100).toFixed(2) : '0.00'}%</td>
-    </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No Model wise Sumry rows.</td></tr>';
-}
-
-// ===================== COMPLETE HYPERLINKED EXCELJS EXPORT =====================
-async function exportCompleteHyperlinkedXlsx() {
-  toast('Building complete hyperlinked Excel report...');
-  const { rows, pairs } = getGroupedPairs();
-  const dw = getFilteredDateWise(), pw = getFilteredPartWise();
-  const wb = new ExcelJS.Workbook();
-  const F = 'Arial';
-  const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } });
-  const th = { style: 'thin', color: { argb: 'FF999999' } }, bd = { top: th, left: th, bottom: th, right: th };
-  const HF = fill('FFD966'), GF = fill('D9D9D9'), YF = fill('FFFF00');
-  const put = (ws, r, c, v, o = {}) => {
-    const x = ws.getCell(r, c);
-    x.value = v;
-    x.font = { name: F, bold: !!o.b, size: o.sz, italic: o.i, color: o.col ? { argb: o.col } : undefined, underline: o.u };
-    if (o.f) x.fill = o.f; if (o.bd) x.border = bd; if (o.n) x.numFmt = o.n; if (o.al) x.alignment = { horizontal: o.al };
-    return x;
-  };
-  const fx = (f, r) => ({ formula: f, result: r });
-
-  const wsO = wb.addWorksheet('OS&D Report', { views: [{ showGridLines: false }] });
-  const { months, weeks, fy2526, periodData, lossMonths, lossData } = state.osReport;
-  const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
-  let fy2627Prod = 0, fy2627Proc = 0;
-  fy2627Months.forEach(m => { const d = periodData[m]; if (d) { fy2627Prod += num(d.prod); fy2627Proc += num(d.proc); } });
-  const allCols = ['YY~2025~2026', 'YY~2026~2027', ...months, ...weeks];
-  const getV = k => k === 'YY~2025~2026' ? fy2526 : k === 'YY~2026~2027' ? { prod: fy2627Prod, proc: fy2627Proc } : (periodData[k] || { prod: 0, proc: 0 });
-  put(wsO, 2, 2, 'Process Scrap Rate %', { b: 1, sz: 13 });
-  put(wsO, 4, 2, 'Index', { b: 1, f: HF, bd: 1 });
-  put(wsO, 5, 2, 'Production Value', { b: 1, f: GF, bd: 1 });
-  put(wsO, 6, 2, 'Process value INR', { b: 1, f: GF, bd: 1 });
-  put(wsO, 7, 2, 'Scrap rate %', { b: 1, f: YF, bd: 1 });
-  allCols.forEach((k, i) => {
-    const c = 3 + i, d = getV(k), col = colL(c);
-    put(wsO, 4, c, k, { b: 1, f: HF, bd: 1, al: 'center' });
-    put(wsO, 5, c, Math.round(num(d.prod)), { bd: 1, n: '#,##0' });
-    put(wsO, 6, c, Math.round(num(d.proc)), { bd: 1, n: '#,##0' });
-    put(wsO, 7, c, fx(`IFERROR(${col}6/${col}5,0)`, num(d.prod) > 0 ? num(d.proc) / num(d.prod) : 0), { b: 1, bd: 1, n: '0.00%' });
-  });
-  put(wsO, 10, 2, 'Loss Report', { b: 1, sz: 13 });
-  put(wsO, 12, 2, 'Product', { b: 1, f: HF, bd: 1 });
-  lossMonths.forEach((m, i) => put(wsO, 12, 3 + i, m, { b: 1, f: HF, bd: 1, al: 'center' }));
-  LOSS_PRODUCTS_ORDER.forEach((p, ri) => {
-    const r = 13 + ri;
-    put(wsO, r, 2, p, { b: p === 'Overall', f: p === 'Overall' ? GF : undefined, bd: 1 });
-    lossMonths.forEach((m, ci) => {
-      const v = lossData[p]?.[m];
-      put(wsO, r, 3 + ci, v !== undefined ? v / 100 : null, { b: p === 'Overall', f: p === 'Overall' ? GF : undefined, bd: 1, n: '0.00%' });
-    });
-  });
-  wsO.getColumn(2).width = 20; allCols.forEach((_, i) => { wsO.getColumn(3 + i).width = 13; });
-
-  const wsD = wb.addWorksheet('Dashboard Summary', { views: [{ showGridLines: false }] });
-  const { byProd, totalProd, totalProc, totalQty } = computeProductStats(dw, pw);
-  put(wsD, 1, 1, 'OS&D Dashboard Summary (Process Only)', { b: 1, sz: 14 });
-  ['Product', 'Production Qty', 'Production Value', 'Scrap / Loss Value', 'Loss Rate %'].forEach((h, i) => put(wsD, 3, 1 + i, h, { b: 1, f: HF, bd: 1 }));
-  ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank'].forEach((k, i) => {
-    const r = 4 + i, d = byProd[k];
-    put(wsD, r, 1, k, { b: 1, bd: 1 });
-    put(wsD, r, 2, Math.round(d.qty), { bd: 1, n: '#,##0' });
-    put(wsD, r, 3, Math.round(d.prod), { bd: 1, n: '#,##0' });
-    put(wsD, r, 4, Math.round(d.proc), { bd: 1, n: '#,##0' });
-    put(wsD, r, 5, fx(`IFERROR(D${r}/C${r},0)`, d.prod > 0 ? d.proc / d.prod : 0), { b: 1, bd: 1, n: '0.00%' });
-  });
-  put(wsD, 10, 1, 'Overall', { b: 1, f: GF, bd: 1 });
-  put(wsD, 10, 2, Math.round(totalQty), { b: 1, f: GF, bd: 1, n: '#,##0' });
-  put(wsD, 10, 3, Math.round(totalProd), { b: 1, f: GF, bd: 1, n: '#,##0' });
-  put(wsD, 10, 4, Math.round(totalProc), { b: 1, f: GF, bd: 1, n: '#,##0' });
-  put(wsD, 10, 5, fx('IFERROR(D10/C10,0)', totalProd > 0 ? totalProc / totalProd : 0), { b: 1, f: GF, bd: 1, n: '0.00%' });
-
-  if (pw.length) {
-    const byM = {};
-    pw.forEach(p => {
-      const fam = getFamilyForPart(p), k = `${p.material}|${fam}`;
-      byM[k] ||= { mat: p.material, desc: p.materialDescription, fam, fl: p.product, ty: p.cate, lines: new Set(), price: p.price, q: 0, v: 0 };
-      byM[k].lines.add(p.lineNo || '-'); byM[k].q += num(p.rejectQty); byM[k].v += num(p.rejectValue);
-    });
-    put(wsD, 13, 1, 'Top High-Cost Materials Punched', { b: 1, sz: 12 });
-    ['Sr No', 'Material', 'Material Description', 'Model Family', 'Product (Floor)', 'Type', 'Line(s)', 'Price', 'Reject Qty', 'Reject Value']
-      .forEach((h, i) => put(wsD, 14, 1 + i, h, { b: 1, f: HF, bd: 1 }));
-    Object.values(byM).sort((a, b) => b.v - a.v).slice(0, 30).forEach((m, i) => {
-      [i + 1, m.mat, m.desc, m.fam, m.fl, m.ty, [...m.lines].join(', '), m.price, m.q, m.v]
-        .forEach((v, j) => put(wsD, 15 + i, 1 + j, v, { bd: 1, n: j >= 8 ? '#,##0' : (j === 7 ? '0.00' : undefined) }));
-    });
-  }
-  [18, 16, 36, 22, 16, 14, 14, 10, 12, 15].forEach((w, i) => wsD.getColumn(i + 1).width = w);
-
-  const wkM = buildLossMatrix('family', 'week'), dtM = buildLossMatrix('family', 'date');
-  if (wkM.items.length) {
-    const wsF = wb.addWorksheet('Date & Family Loss', { views: [{ showGridLines: false }] });
-    put(wsF, 1, 1, 'Model Family Wise Weekly Loss Rate %', { b: 1, sz: 13 });
-    ['Model Family', 'Product', 'Prod Qty', 'Total Prod Value', 'Total Process INR', 'Overall %', ...wkM.cols]
-      .forEach((h, i) => put(wsF, 3, 1 + i, h, { b: 1, f: HF, bd: 1 }));
-    wkM.items.forEach((f, idx) => {
-      const r = 4 + idx;
-      put(wsF, r, 1, f.name, { b: 1, bd: 1 }); put(wsF, r, 2, f.prodBucket, { bd: 1 });
-      put(wsF, r, 3, Math.round(f.totalQty), { bd: 1, n: '#,##0' });
-      put(wsF, r, 4, Math.round(f.totalProd), { bd: 1, n: '#,##0' });
-      put(wsF, r, 5, Math.round(f.totalProc), { bd: 1, n: '#,##0' });
-      put(wsF, r, 6, fx(`IFERROR(E${r}/D${r},0)`, f.totalProd > 0 ? f.totalProc / f.totalProd : 0), { b: 1, bd: 1, n: '0.00%' });
-      wkM.cols.forEach((c, ci) => { const b = f.byB[c]; put(wsF, r, 7 + ci, b && b.prod > 0 ? b.proc / b.prod : null, { bd: 1, n: '0.00%' }); });
-    });
-    const sr = wkM.items.length + 7;
-    put(wsF, sr, 1, 'Model Family Wise Date-Wise Loss Rate %', { b: 1, sz: 13 });
-    ['Model Family', ...dtM.cols.map(c => fmtDDMmmYYYY(c))].forEach((h, i) => put(wsF, sr + 2, 1 + i, h, { b: 1, f: HF, bd: 1 }));
-    dtM.items.forEach((f, idx) => {
-      const r = sr + 3 + idx; put(wsF, r, 1, f.name, { b: 1, bd: 1 });
-      dtM.cols.forEach((c, ci) => { const b = f.byB[c]; put(wsF, r, 2 + ci, b && b.prod > 0 ? b.proc / b.prod : null, { bd: 1, n: '0.00%' }); });
-    });
-    wsF.getColumn(1).width = 26; wsF.getColumn(2).width = 14;
-    for (let c = 3; c <= Math.max(wkM.cols.length + 6, dtM.cols.length + 1); c++) wsF.getColumn(c).width = 14;
-  }
-
-  if (rows.length) {
-    const wsS = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });
-    const wsR = wb.addWorksheet('Raw Data', { views: [{ showGridLines: false }] });
-    const sortedRows = [...rows].sort((x, y) =>
-      x.displayModel.localeCompare(y.displayModel) || x.product.localeCompare(y.product) ||
-      x.cate.localeCompare(y.cate) || x.materialDescription.localeCompare(y.materialDescription) ||
-      x.docDate.localeCompare(y.docDate)
-    );
-    const N = sortedRows.length;
-    const R = c => `'Raw Data'!$${c}$2:$${c}$${N + 1}`;
-    const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
-    const uniq = (a, k) => [...new Set(a.map(r => String(r[k] ?? '')))].sort((x, y) => x.localeCompare(y));
-    const dates = sortedRows.map(r => r.docDate).sort();
-    const period = `${fmtDDMmmYYYY(dates[0])} to ${fmtDDMmmYYYY(dates[dates.length - 1])}`;
-
-    ['DocDate','Product','Material','Material description','Model','Cate','Rej Type','Price','Reject Qty','Reject Value','Line No','Remark','Sub Model']
-      .forEach((h, i) => put(wsR, 1, i + 1, h, { b: 1, f: GF }));
-    sortedRows.forEach((r, i) => {
-      [isoToExcelSerial(r.docDate), r.product, r.material, r.materialDescription, r.displayModel, r.cate, r.rejType, r.price, r.rejectQty, r.rejectValue, r.lineNo, r.remark, r.model]
-        .forEach((v, j) => put(wsR, i + 2, j + 1, v, { bd: 1, n: j === 0 ? 'dd-mm-yyyy' : undefined }));
-    });
-    [12,13,20,38,24,14,10,9,11,13,10,14,20].forEach((w, i) => wsR.getColumn(i + 1).width = w);
-
-    const cats = uniq(sortedRows, 'cate'), SB = 7;
-    put(wsS, 1, 1, 'Model & Product Wise OS&D Rejection Summary', { b: 1, sz: 14 });
-    put(wsS, 2, 1, 'Period: ' + period, { i: 1 });
-    ['Sr No','Model','Product','Categories Involved','Rej Type','Sum of Reject Qty','Sum of Reject Value']
-      .forEach((h, i) => put(wsS, 4, i + 1, h, { b: 1, f: GF, bd: 1 }));
-    if (cats.length) {
-      wsS.mergeCells(3, SB + 1, 3, SB + cats.length);
-      put(wsS, 3, SB + 1, 'Value', { b: 1, f: HF, al: 'center' });
-      cats.forEach((c, i) => put(wsS, 4, SB + 1 + i, c, { b: 1, f: GF, bd: 1 }));
-    }
-
-    const base = (c, extra) => `SUMIFS(${R(c)},${R('E')},$B$2,${R('B')},$B$3${extra || ''})`;
-    pairs.forEach((p, i) => {
-      const r = 5 + i, a = p.rows;
-      const cs = uniq(a, 'cate'), ls = uniq(a, 'lineNo'), ds = [...new Set(a.map(rr => isoToExcelSerial(rr.docDate)))].sort((x, y) => x - y), rm = uniq(a, 'remark');
-      const cateRowStart = 8 + cs.length + 3;
-
-      const ws = wb.addWorksheet(p.sheetName, { views: [{ showGridLines: false, state: 'frozen', ySplit: 5 }] });
-      put(ws, 1, 1, 'DocDate', { b: 1 }); put(ws, 1, 2, period);
-      put(ws, 2, 1, 'Model', { b: 1, f: YF }); put(ws, 2, 2, p.model, { f: YF });
-      put(ws, 3, 1, 'Product', { b: 1, f: YF }); put(ws, 3, 2, p.product, { f: YF });
-      put(ws, 4, 1, 'Rej Type', { b: 1 }); put(ws, 4, 2, uniq(a, 'rejType').join(', '));
-      put(ws, 1, 4, fx('HYPERLINK("#Summary!A1","Back to Summary")', 'Back to Summary'), { u: 'single', col: 'FF0563C1' });
-
-      const matrix = (c0, title, keys, hdr, fld, isDate) => {
-        put(ws, 6, c0, title, { b: 1 }); put(ws, 7, c0, 'Cate', { b: 1, f: HF, bd: 1 });
-        keys.forEach((k, j) => put(ws, 7, c0 + 1 + j, hdr(k), { b: 1, f: HF, bd: 1, n: isDate ? 'dd-mm-yyyy' : undefined }));
-        const gc = c0 + keys.length + 1; put(ws, 7, gc, 'Grand Total', { b: 1, f: HF, bd: 1 });
-        cs.forEach((c, ri) => {
-          const mr = 8 + ri; put(ws, mr, c0, c, { bd: 1 });
-          keys.forEach((k, j) => {
-            const mRows = a.filter(x => x.cate === c && (isDate ? isoToExcelSerial(x.docDate) === k : String(x[fld] ?? '') === k));
-            put(ws, mr, c0 + 1 + j, fx(base('J', `,${R('F')},$${colL(c0)}${mr},${R(isDate ? 'A' : 'K')},${colL(c0 + 1 + j)}$7`), sum(mRows, 'rejectValue')), { bd: 1, n: '#,##0' });
-          });
-          put(ws, mr, gc, fx(`SUM(${colL(c0 + 1)}${mr}:${colL(gc - 1)}${mr})`, sum(a.filter(x => x.cate === c), 'rejectValue')), { b: 1, bd: 1, n: '#,##0' });
-        });
-        const tr = 8 + cs.length; put(ws, tr, c0, 'Grand Total', { b: 1, f: GF });
-        for (let j = c0 + 1; j <= gc; j++) {
-          const kk = j < gc ? keys[j - c0 - 1] : null;
-          const mRows = kk === null ? a : a.filter(x => (isDate ? isoToExcelSerial(x.docDate) === kk : String(x[fld] ?? '') === kk));
-          put(ws, tr, j, fx(`SUM(${colL(j)}8:${colL(j)}${tr - 1})`, sum(mRows, 'rejectValue')), { b: 1, f: GF, n: '#,##0' });
-        }
-        return gc;
-      };
-
-      const g1 = matrix(1, 'Line wise Reject Value (by Cate)', ls, x => x, 'lineNo', false);
-      matrix(g1 + 3, 'Date wise Reject Value (by Cate)', ds, x => x, 'docDate', true);
-
-      ['Cate','Sum of Reject Value','Sum of Reject Qty'].forEach((h, j) => put(ws, cateRowStart, 1 + j, h, { b: 1, f: HF, bd: 1 }));
-      const cateRowMap = {};
-      cs.forEach((c, k) => {
-        const cr = cateRowStart + 1 + k, s = a.filter(x => x.cate === c);
-        cateRowMap[c] = cr;
-        put(ws, cr, 1, c, { bd: 1 });
-        put(ws, cr, 2, fx(base('J', `,${R('F')},A${cr}`), sum(s, 'rejectValue')), { bd: 1, n: '#,##0' });
-        put(ws, cr, 3, fx(base('I', `,${R('F')},A${cr}`), sum(s, 'rejectQty')), { bd: 1, n: '#,##0' });
-      });
-      let t = cateRowStart + 1 + cs.length; put(ws, t, 1, 'Grand Total', { b: 1, f: GF });
-      put(ws, t, 2, fx(`SUM(B${cateRowStart + 1}:B${t - 1})`, sum(a, 'rejectValue')), { b: 1, f: GF, n: '#,##0' });
-      put(ws, t, 3, fx(`SUM(C${cateRowStart + 1}:C${t - 1})`, sum(a, 'rejectQty')), { b: 1, f: GF, n: '#,##0' });
-
-      const rr = t + 3;
-      ['Remarks','Sum of Reject Value'].forEach((h, j) => put(ws, rr, 1 + j, h, { b: 1, f: HF, bd: 1 }));
-      rm.forEach((x, k) => {
-        const r2 = rr + 1 + k; put(ws, r2, 1, x, { bd: 1 });
-        put(ws, r2, 2, fx(base('J', `,${R('L')},A${r2}`), sum(a.filter(y => String(y.remark ?? '') === x), 'rejectValue')), { bd: 1, n: '#,##0' });
-      });
-      t = rr + 1 + rm.length; put(ws, t, 1, 'Grand Total', { b: 1, f: GF });
-      put(ws, t, 2, fx(`SUM(B${rr + 1}:B${t - 1})`, sum(a, 'rejectValue')), { b: 1, f: GF, n: '#,##0' });
-
-      ['Cate','Material description','Sum of Reject Value','Sum of Reject Qty','Price'].forEach((h, j) => put(ws, cateRowStart, 5 + j, h, { b: 1, f: HF, bd: 1 }));
-      const det = [];
-      a.forEach(x => { if (!det.some(d => d[0] === x.cate && d[1] === x.materialDescription)) det.push([x.cate, x.materialDescription]); });
-      det.sort((x, y) => String(x[0]).localeCompare(String(y[0])) || String(x[1]).localeCompare(String(y[1])));
-      det.forEach(([c, d], k) => {
-        const r2 = cateRowStart + 1 + k, s = a.filter(x => x.materialDescription === d);
-        put(ws, r2, 5, c, { bd: 1 }); put(ws, r2, 6, d, { bd: 1 });
-        put(ws, r2, 7, fx(base('J', `,${R('D')},F${r2}`), sum(s, 'rejectValue')), { bd: 1, n: '#,##0' });
-        put(ws, r2, 8, fx(base('I', `,${R('D')},F${r2}`), sum(s, 'rejectQty')), { bd: 1, n: '#,##0' });
-        put(ws, r2, 9, fx(`IFERROR(AVERAGEIFS(${R('H')},${R('E')},$B$2,${R('B')},$B$3,${R('D')},F${r2}),"")`, sum(s, 'price') / s.length), { bd: 1, n: '0.00' });
-      });
-      t = cateRowStart + 1 + det.length; put(ws, t, 5, 'Grand Total', { b: 1, f: GF }); put(ws, t, 6, null, { f: GF }); put(ws, t, 9, null, { f: GF });
-      put(ws, t, 7, fx(`SUM(G${cateRowStart + 1}:G${t - 1})`, sum(a, 'rejectValue')), { b: 1, f: GF, n: '#,##0' });
-      put(ws, t, 8, fx(`SUM(H${cateRowStart + 1}:H${t - 1})`, sum(a, 'rejectQty')), { b: 1, f: GF, n: '#,##0' });
-      [16,14,14,18,12,42,18,16,10].forEach((w, j) => ws.getColumn(j + 1).width = w);
-
-      const linkBase = `#'${p.sheetName}'!A1`, linkCate = `#'${p.sheetName}'!A${cateRowStart}`;
-      put(wsS, r, 1, i + 1, { bd: 1 });
-      put(wsS, r, 2, fx(`HYPERLINK("${linkBase}","${p.model.replace(/"/g, '""')}")`, p.model), { u: 'single', col: 'FF0563C1', bd: 1 });
-      put(wsS, r, 3, fx(`HYPERLINK("#'${p.sheetName}'!B3","${p.product.replace(/"/g, '""')}")`, p.product), { u: 'single', col: 'FF0563C1', bd: 1 });
-      put(wsS, r, 4, fx(`HYPERLINK("${linkCate}","${uniq(a, 'cate').join(', ').replace(/"/g, '""')}")`, uniq(a, 'cate').join(', ')), { u: 'single', col: 'FF0563C1', bd: 1 });
-      put(wsS, r, 5, uniq(a, 'rejType').join(', '), { bd: 1 });
-      put(wsS, r, 6, fx(`HYPERLINK("${linkCate}",SUMIFS(${R('I')},${R('E')},"${p.model.replace(/"/g,'""')}",${R('B')},"${p.product.replace(/"/g,'""')}"))`, sum(a, 'rejectQty')), { u: 'single', col: 'FF0563C1', bd: 1, n: '#,##0' });
-      put(wsS, r, 7, fx(`HYPERLINK("${linkCate}",SUMIFS(${R('J')},${R('E')},"${p.model.replace(/"/g,'""')}",${R('B')},"${p.product.replace(/"/g,'""')}"))`, sum(a, 'rejectValue')), { u: 'single', col: 'FF0563C1', bd: 1, n: '#,##0' });
-      cats.forEach((c, j) => {
-        const val = sum(a.filter(x => x.cate === c), 'rejectValue');
-        const targetCell = cateRowMap[c] ? `#'${p.sheetName}'!B${cateRowMap[c]}` : linkCate;
-        const fmla = `SUMIFS(${R('J')},${R('E')},"${p.model.replace(/"/g,'""')}",${R('B')},"${p.product.replace(/"/g,'""')}",${R('F')},${colL(SB + 1 + j)}$4)`;
-        put(wsS, r, SB + 1 + j, val !== 0 ? fx(`HYPERLINK("${targetCell}",${fmla})`, val) : fx(fmla, 0), val !== 0 ? { u: 'single', col: 'FF0563C1', bd: 1, n: '#,##0' } : { bd: 1, n: '#,##0' });
-      });
-    });
-
-    const gr = 5 + pairs.length;
-    put(wsS, gr, 2, 'Grand Total', { b: 1 });
-    put(wsS, gr, 6, sum(sortedRows, 'rejectQty'), { b: 1, n: '#,##0' });
-    put(wsS, gr, 7, sum(sortedRows, 'rejectValue'), { b: 1, n: '#,##0' });
-    cats.forEach((c, j) => put(wsS, gr, SB + 1 + j, sum(sortedRows.filter(x => x.cate === c), 'rejectValue'), { b: 1, n: '#,##0' }));
-    [7,26,13,30,10,16,18].forEach((w, i) => wsS.getColumn(i + 1).width = w);
-    cats.forEach((_, j) => wsS.getColumn(SB + 1 + j).width = 13);
-  }
-
-  const buf = await wb.xlsx.writeBuffer();
-  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = `OS&D_Report_Complete_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  toast('Downloaded complete hyperlinked OS&D Report (.xlsx)!');
-}
-
-// ===================== ACTIONS & SETTINGS =====================
-function saveKnowledgeBase() {
-  state.kb.models ||= {}; state.kb.materials ||= {};
-  let c = 0;
-  for (const m of state.modelSummary) { state.kb.models[m.model.toLowerCase()] = { groupName: m.groupName, odmName: m.odmName }; c++; }
-  for (const p of state.partWise) {
-    if (p.material && (p.product !== '(No product)' || p.cate !== '(Blank)')) {
-      state.kb.materials[p.material.toLowerCase()] = { product: p.product, cate: p.cate }; c++;
-    }
-  }
-  saveLocalState(); pushToCloud(true); toast(`Knowledge Base saved (${c} rules).`);
-}
-function saveVerifiedLock() {
-  state.verifiedUntil = document.getElementById('verifiedUntilInput').value || '';
-  saveLocalState(); pushToCloud(true);
-  toast(state.verifiedUntil ? `Locked up to ${state.verifiedUntil}.` : 'Lock cleared.');
-}
-function switchTab(id, btn) {
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
-  if (btn) btn.classList.add('active');
-}
-function openSettings() {
-  document.getElementById('cfgCloudUrl').value = settings.cloudUrl;
-  document.getElementById('cfgAccessPin').value = settings.accessPin;
-  document.getElementById('cfgGhOwner').value = settings.ghOwner;
-  document.getElementById('cfgGhRepo').value = settings.ghRepo;
-  document.getElementById('cfgGhToken').value = settings.ghToken;
-  document.getElementById('cfgGeminiKey').value = settings.geminiKey;
-  document.getElementById('settingsModal').classList.add('open');
-}
-function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
-function saveSettings() {
-  settings.cloudUrl = document.getElementById('cfgCloudUrl').value.trim();
-  settings.accessPin = document.getElementById('cfgAccessPin').value.trim();
-  settings.ghOwner = document.getElementById('cfgGhOwner').value.trim() || 'akashgcalifonix-crypto';
-  settings.ghRepo = document.getElementById('cfgGhRepo').value.trim();
-  settings.ghToken = document.getElementById('cfgGhToken').value.trim();
-  settings.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
-  localStorage.setItem('osd_cloud_url', settings.cloudUrl);
-  localStorage.setItem('osd_access_pin', settings.accessPin);
-  localStorage.setItem('osd_gh_owner', settings.ghOwner);
-  localStorage.setItem('osd_gh_repo', settings.ghRepo);
-  localStorage.setItem('osd_gh_token', settings.ghToken);
-  localStorage.setItem('osd_gemini_key', settings.geminiKey);
-  closeSettings(); toast('Settings saved locally.');
-}
-function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function escAttr(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-
-window.addEventListener('DOMContentLoaded', async () => {
-  const saved = await loadLocalState();
-  if (saved && saved.parserVersion === APP_PARSER_VERSION) {
-    state = { ...state, ...saved, kb: { models: {}, materials: {}, ...(saved.kb || {}) }, osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(saved.osReport || {}) } };
-  }
-  renderAll();
-  if (settings.cloudUrl && settings.accessPin) await pullFromCloud(true);
-  else document.getElementById('syncStatusText').textContent = 'Local Mode (Configure Cloud URL in Settings)';
-  await syncFromFeed(false, Boolean(settings.ghToken));
-});
-</script>
-</body>
-</html>
+def load_feed():
+    if os.path.exists(FEED_PATH):
+        with open(FEED_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {"verified_until": "", "last_fetched": "", "snapshots": {}}
+
+
+def save_feed(feed):
+    os.makedirs(os.path.dirname(FEED_PATH), exist_ok=True)
+    with open(FEED_PATH, "w", encoding="utf-8") as f:
+        # Compact JSON keeps feed small & fast
+        json.dump(feed, f, separators=(",", ":"), ensure_ascii=False)
+
+
+def main():
+    gmail_user = os.environ["GMAIL_USER"]
+    gmail_pass = os.environ["GMAIL_APP_PASSWORD"]
+    sender_filter = os.environ.get("MAIL_SENDER_FILTER", "Os_d.califonix@dixoninfo.com").lower()
+    subject_filter = os.environ.get("MAIL_SUBJECT_FILTER", "Process/RMD value of Model Wise").lower()
+
+    feed = load_feed()
+    verified_until = feed.get("verified_until", "") or ""
+    # Keep only latest cumulative snapshot per month so feed never exceeds GitHub limits
+    old_snaps = feed.get("snapshots", {})
+    snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
+
+    mail = imaplib.IMAP4_SSL("imap.gmail.com")
+    mail.login(gmail_user, gmail_pass)
+    mail.select("INBOX")
+
+    since_date = (datetime.now(IST) - timedelta(days=45)).strftime("%d-%b-%Y")
+    status, data = mail.search(None, f'(SINCE "{since_date}")')
+    if status != "OK":
+        mail.logout()
+        return
+
+    msg_ids = data[0].split()
+    updated = 0
+    matched = 0
+
+    for mid in msg_ids:
+        res, msg_data = mail.fetch(mid, "(RFC822)")
+        if res != "OK" or not msg_data or not msg_data[0]:
+            continue
+        msg = email.message_from_bytes(msg_data[0][1])
+
+        sender = decode_mime_str(msg.get("From", "")).lower()
+        subject = decode_mime_str(msg.get("Subject", ""))
+        if sender_filter and sender_filter not in sender:
+            continue
+        if subject_filter and subject_filter not in subject.lower():
+            continue
+
+        matched += 1
+        try:
+            dt = parsedate_to_datetime(msg.get("Date"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            mail_date_ist = dt.astimezone(IST)
+        except Exception:
+            mail_date_ist = datetime.now(IST)
+
+        snap_date = mail_date_ist.strftime("%Y-%m-%d")
+        if verified_until and snap_date <= verified_until:
+            continue
+
+        for part in msg.walk():
+            if part.get_content_maintype() == "multipart":
+                continue
+            filename = decode_mime_str(part.get_filename() or "")
+            if not filename.lower().endswith(".xlsx"):
+                continue
+            payload = part.get_payload(decode=True)
+            if not payload:
+                continue
+
+            parsed = parse_workbook_bytes(payload, filename, mail_date_ist, subject)
+            if not parsed:
+                continue
+
+            m_key = parsed["monthLabel"]
+            existing = snapshots.get(m_key)
+            if existing and existing.get("date", "") > snap_date:
+                continue
+            if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
+                continue
+
+            snapshots[m_key] = parsed
+            updated += 1
+
+    feed["snapshots"] = snapshots
+    feed["last_fetched"] = datetime.now(IST).isoformat()
+    save_feed(feed)
+    mail.logout()
+    print(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(snapshots.keys())}")
+
+
+if __name__ == "__main__":
+    main()
