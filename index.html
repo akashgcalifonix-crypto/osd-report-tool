@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OS&amp;D Complete Automation (Process Only + Hyperlinked Report)</title>
+  <title>OS&amp;D Complete Automation (Process Only + DA↔DP Net + Hyperlinked Report)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -405,7 +405,6 @@
 <div class="toast" id="toast"></div>
 
 <script>
-<script>
 const DB_NAME = 'osd_process_report_v9';
 const DB_STORE = 'state';
 const FEED_URL = 'data/osd_feed.json';
@@ -653,7 +652,6 @@ async function pullFromCloud(silent = false) {
       document.getElementById('syncStatusText').textContent = `Cloud Pulled (${new Date().toLocaleTimeString()})`;
       if (!silent) toast('Synced from Google Drive Cloud.');
     } else if (json.data) {
-      // Ignore stale pre-v4 cloud cache (keep KB + baseline)
       if (json.data.kb) state.kb = { models: {}, materials: {}, ...json.data.kb };
       document.getElementById('syncStatusText').textContent = 'Skipped stale v1-v3 Cloud cache — loading fresh feed...';
     }
@@ -733,7 +731,7 @@ async function syncFromFeed(manual = false, preferApi = false) {
     const snaps = Object.values(feed.snapshots || {}).sort((a, b) => a.date.localeCompare(b.date));
     let totalMerged = 0;
     for (const snap of snaps) {
-      if (snap.parserVersion !== APP_PARSER_VERSION) continue; // Only load clean v4 snapshots
+      if (snap.parserVersion !== APP_PARSER_VERSION) continue;
       if (state.verifiedUntil && snap.date <= state.verifiedUntil) continue;
       totalMerged += mergeParsedSheets(snap, true);
     }
@@ -742,7 +740,7 @@ async function syncFromFeed(manual = false, preferApi = false) {
       await saveLocalState(); renderAll();
       if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
       if (manual) toast('Synced latest mail feed.');
-    } else if (manual) toast('Feed checked — no new v4 mail snapshots yet (upload Excel or commit fetch_email_osd.py & click Fetch Mail Now).');
+    } else if (manual) toast('Feed checked — no new v4 mail snapshots yet (upload Excel or update fetch_email_osd.py & click Fetch Mail Now).');
   } catch (err) {
     if (manual) toast('Feed sync skipped/offline.');
   }
@@ -961,7 +959,6 @@ async function ingestWorkbook(wb, filename) {
     toast('No Model wise Sumry / Date wise / Part Wise OS&d. sheets found.'); return;
   }
 
-  // Replace stale rows cleanly when uploading an Assembly Daily cumulative Excel
   if (parsed.partWise.length) state.partWise = [];
   if (parsed.dateWise.length) state.dateWise = [];
   if (parsed.modelSummary.length) state.modelSummary = [];
