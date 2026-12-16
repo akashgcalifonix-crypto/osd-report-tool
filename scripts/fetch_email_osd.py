@@ -43,7 +43,7 @@ def to_str(val):
     return "" if val is None else str(val).strip()
 
 
-def normalize_date(val, fallback_date=""):
+def normalize_date(val, fallback_date="", ref_year=None):
     if val is None or val == "":
         return fallback_date
     if isinstance(val, datetime):
@@ -59,6 +59,14 @@ def normalize_date(val, fallback_date=""):
             return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
         except ValueError:
             pass
+    # Handle "14-Dec" or "1-Dec" without year
+    m = re.match(r"^(\d{1,2})[-/]([A-Za-z]{3})$", s)
+    if m:
+        yr = ref_year or datetime.now(IST).year
+        try:
+            return datetime.strptime(f"{m.group(1)}-{m.group(2)}-{yr}", "%d-%b-%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            pass
     return fallback_date
 
 
@@ -71,13 +79,18 @@ def parse_month_label(text):
 
 def find_header_row(rows, required_words):
     for idx, r in enumerate(rows[:25]):
-        cells = [to_str(c).lower().replace("\n", " ") for c in r]
+        cells = [re.sub(r"\s+", " ", to_str(c).lower()) for c in r]
         if all(any(req in c for c in cells) for req in required_words):
-            return idx, [to_str(c).replace("\n", " ") for c in r]
+            return idx, cells
     return None, []
 
 
 def col_index(headers_lower, *candidates):
+    # Exact match first, then substring match
+    for cand in candidates:
+        for i, h in enumerate(headers_lower):
+            if h == cand:
+                return i
     for cand in candidates:
         for i, h in enumerate(headers_lower):
             if cand in h:
@@ -88,45 +101,48 @@ def col_index(headers_lower, *candidates):
 def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
     snap_date = mail_date_ist.strftime("%Y-%m-%d")
+    ref_year = mail_date_ist.year
     month_label = parse_month_label(subject) or parse_month_label(filename)
 
     model_summary = []
     part_wise = []
     date_wise = []
 
+    print(f"Sheets in {filename}: {wb.sheetnames}")
+
     for sheet_name in wb.sheetnames:
         ws = wb[sheet_name]
         rows = list(ws.iter_rows(values_only=True))
         if not rows:
             continue
-        s_low = sheet_name.lower().replace(" ", "")
 
-        # 1) DATE WISE
-        h_idx, headers = find_header_row(rows, ["date", "model", "process"])
-        is_date_sheet = ("datewise" in s_low) or (
-            h_idx is not None and any("process inr" in h.lower() for h in headers)
-        )
-        if is_date_sheet and h_idx is not None:
-            hl = [h.lower() for h in headers]
+        s_low = re.sub(r"[^a-z0-9]", "", sheet_name.lower())
+
+        # STRICTLY ONLY 3 SHEETS:
+        # 1) "Date wise"
+        if s_low.startswith("datewise"):
+            h_idx, hl = find_header_row(rows, ["date", "model", "process"])
+            if h_idx is None:
+                continue
             i_date = col_index(hl, "date")
             i_model = col_index(hl, "model")
             i_proc_inr = col_index(hl, "process inr", "process value")
             i_proc_qty = col_index(hl, "process rej qty")
             i_prod = col_index(hl, "prod")
             i_unit = col_index(hl, "unit price", "unit cost")
-            i_ttl_val = col_index(hl, "ttl value", "total value")
+            i_ttl_val = col_index(hl, "ttl value (e*f)", "ttl value", "total value")
 
             for r in rows[h_idx + 1 :]:
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
                 if not model or model.lower() in ("total", "summary", "grand total"):
                     continue
-                d_str = normalize_date(r[i_date] if 0 <= i_date < len(r) else "", snap_date)
+                d_str = normalize_date(r[i_date] if 0 <= i_date < len(r) else "", snap_date, ref_year)
                 proc_inr = to_num(r[i_proc_inr] if 0 <= i_proc_inr < len(r) else 0)
                 proc_qty = to_num(r[i_proc_qty] if 0 <= i_proc_qty < len(r) else 0)
                 prod_qty = to_num(r[i_prod] if 0 <= i_prod < len(r) else 0)
                 unit_price = to_num(r[i_unit] if 0 <= i_unit < len(r) else 0)
                 ttl_val = to_num(r[i_ttl_val] if 0 <= i_ttl_val < len(r) else 0)
-                if ttl_val == 0 and prod_qty > 0 and unit_price > 0:
+                if ttl_val == 0 and prod_qty != 0 and unit_price > 0:
                     ttl_val = prod_qty * unit_price
 
                 date_wise.append({
@@ -139,18 +155,22 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "unitPrice": round(unit_price, 2),
                     "ttlProdValue": round(ttl_val, 2),
                 })
+            print(f"  -> Parsed Date wise: {len(date_wise)} rows")
             continue
 
-        # 2) PART WISE OS&D (Process Only)
-        h_idx, headers = find_header_row(rows, ["material", "reject"])
-        is_part_sheet = ("part" in s_low and "os" in s_low) or (h_idx is not None)
-        if is_part_sheet and h_idx is not None:
-            hl = [h.lower() for h in headers]
+        # 2) "Part Wise OS&d." (Strictly ignore "Part Wise Rej" and "Process Data")
+        if "partwiseos" in s_low:
+            h_idx, hl = find_header_row(rows, ["material", "model", "rej type"])
+            if h_idx is None:
+                h_idx, hl = find_header_row(rows, ["material", "reject"])
+            if h_idx is None:
+                continue
+
             i_doc_date = col_index(hl, "doc date", "date")
-            i_sloc = col_index(hl, "storage")
+            i_sloc = col_index(hl, "storage location", "storage")
             i_plant = col_index(hl, "plant")
             i_shift = col_index(hl, "shift")
-            i_line = col_index(hl, "line")
+            i_line = col_index(hl, "line no", "line")
             i_floor = col_index(hl, "floor")
             i_mat = col_index(hl, "material")
             i_mat_desc = col_index(hl, "material description", "description")
@@ -161,8 +181,8 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_rej_qty = col_index(hl, "reject qty", "rej qty")
             i_rej_val = col_index(hl, "reject value", "rej value")
             i_remark = col_index(hl, "remark")
-            i_mov = col_index(hl, "movement")
-            i_group = col_index(hl, "group")
+            i_mov = col_index(hl, "movement type", "movement")
+            i_group = col_index(hl, "group name", "group")
 
             for r_idx, r in enumerate(rows[h_idx + 1 :], start=h_idx + 2):
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
@@ -172,22 +192,24 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 if model.lower() in ("total", "summary", "grand total"):
                     continue
 
+                # STRICTLY Process only (exclude RMD and anything else)
                 rej_type = to_str(r[i_rej_type]) if 0 <= i_rej_type < len(r) else ""
-                if rej_type and rej_type.lower() != "process":
+                if rej_type.lower() != "process":
                     continue
 
-                d_str = normalize_date(r[i_doc_date] if 0 <= i_doc_date < len(r) else "", snap_date)
+                d_str = normalize_date(r[i_doc_date] if 0 <= i_doc_date < len(r) else "", snap_date, ref_year)
                 price = to_num(r[i_price] if 0 <= i_price < len(r) else 0)
                 rej_qty = to_num(r[i_rej_qty] if 0 <= i_rej_qty < len(r) else 0)
                 rej_val = to_num(r[i_rej_val] if 0 <= i_rej_val < len(r) else 0)
-                if rej_val == 0 and price > 0 and rej_qty > 0:
+                if rej_val == 0 and price > 0 and rej_qty != 0:
                     rej_val = price * rej_qty
 
                 raw_floor = to_str(r[i_floor]) if 0 <= i_floor < len(r) else ""
                 raw_type = to_str(r[i_type]) if 0 <= i_type < len(r) else ""
+                mov = to_str(r[i_mov]) if 0 <= i_mov < len(r) else ""
 
                 part_wise.append({
-                    "id": f"{d_str}|{r_idx}|{mat}|{model}|{rej_qty}",
+                    "id": f"{d_str}|{r_idx}|{mat}|{model}|{rej_qty}|{mov}",
                     "docDate": d_str,
                     "storageLocation": to_str(r[i_sloc]) if 0 <= i_sloc < len(r) else "",
                     "plant": to_str(r[i_plant]) if 0 <= i_plant < len(r) else "",
@@ -198,34 +220,36 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "materialDescription": to_str(r[i_mat_desc]) if 0 <= i_mat_desc < len(r) else "",
                     "model": model or "(Model blank)",
                     "cate": raw_type or "(Blank)",
-                    "rejType": rej_type or "Process",
+                    "rejType": "Process",
                     "price": round(price, 2),
                     "rejectQty": rej_qty,
                     "rejectValue": round(rej_val, 2),
                     "remark": to_str(r[i_remark]) if 0 <= i_remark < len(r) else "(blank)",
-                    "movementType": to_str(r[i_mov]) if 0 <= i_mov < len(r) else "",
+                    "movementType": mov,
                     "groupName": to_str(r[i_group]) if 0 <= i_group < len(r) else "",
                     "status": "Active",
                 })
+            print(f"  -> Parsed Part Wise OS&d. (Process only): {len(part_wise)} rows")
             continue
 
-        # 3) MODEL WISE SUMRY (Model -> Family VLOOKUP master)
-        h_idx, headers = find_header_row(rows, ["model", "unit price"])
-        if h_idx is None:
-            h_idx, headers = find_header_row(rows, ["model", "prod"])
-        if h_idx is not None:
+        # 3) "Model wise Sumry"
+        if "modelwisesum" in s_low or ("model" in s_low and "sum" in s_low):
+            h_idx, hl = find_header_row(rows, ["model", "unit price"])
+            if h_idx is None:
+                h_idx, hl = find_header_row(rows, ["model", "prod"])
+            if h_idx is None:
+                continue
             for r in rows[:h_idx]:
                 for c in r:
                     if isinstance(c, str) and "month" in c.lower() and not month_label:
                         month_label = parse_month_label(c)
-            hl = [h.lower() for h in headers]
             i_model = col_index(hl, "model")
-            i_proc_val = col_index(hl, "process value")
+            i_proc_val = col_index(hl, "process value inr", "process value")
             i_prod_qty = col_index(hl, "ttl prod qty", "prod qty")
-            i_prod_val = col_index(hl, "ttl prod value", "prod value")
+            i_prod_val = col_index(hl, "ttl prod value inr", "ttl prod value", "prod value")
             i_unit = col_index(hl, "unit price", "unit cost")
-            i_odm = col_index(hl, "odm")
-            i_group = col_index(hl, "group")
+            i_odm = col_index(hl, "odm name", "odm")
+            i_group = col_index(hl, "group name", "group")
 
             for r in rows[h_idx + 1 :]:
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
@@ -240,11 +264,11 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "prodValue": round(to_num(r[i_prod_val] if 0 <= i_prod_val < len(r) else 0), 2),
                     "processValue": round(to_num(r[i_proc_val] if 0 <= i_proc_val < len(r) else 0), 2),
                 })
+            print(f"  -> Parsed Model wise Sumry: {len(model_summary)} rows")
 
     if not model_summary and not part_wise and not date_wise:
         return None
 
-    # VLOOKUP Family Name from Model wise Sumry onto Part Wise & Date Wise
     family_map = {m["model"].lower(): m["groupName"] for m in model_summary if m.get("groupName")}
     for p in part_wise:
         if not p["groupName"]:
@@ -353,7 +377,6 @@ def main():
 
             snapshots[snap_date] = parsed
             updated += 1
-            print(f"Saved {snap_date}: ModelSumry={len(parsed['modelSummary'])}, PartWise={len(parsed['partWise'])}, DateWise={len(parsed['dateWise'])}")
 
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
