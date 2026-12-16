@@ -300,19 +300,17 @@ def load_feed():
 def save_feed(feed):
     os.makedirs(os.path.dirname(FEED_PATH), exist_ok=True)
     with open(FEED_PATH, "w", encoding="utf-8") as f:
-        # Compact JSON keeps feed small & fast
         json.dump(feed, f, separators=(",", ":"), ensure_ascii=False)
 
 
 def main():
     gmail_user = os.environ["GMAIL_USER"]
     gmail_pass = os.environ["GMAIL_APP_PASSWORD"]
-    sender_filter = os.environ.get("MAIL_SENDER_FILTER", "Os_d.califonix@dixoninfo.com").lower()
-    subject_filter = os.environ.get("MAIL_SUBJECT_FILTER", "Process/RMD value of Model Wise").lower()
+    sender_filter = os.environ.get("MAIL_SENDER_FILTER", "Os_d.califonix@dixoninfo.com").strip().lower()
+    subject_filter = os.environ.get("MAIL_SUBJECT_FILTER", "Process/RMD value of Model Wise").strip().lower()
 
     feed = load_feed()
     verified_until = feed.get("verified_until", "") or ""
-    # Keep only latest cumulative snapshot per month so feed never exceeds GitHub limits
     old_snaps = feed.get("snapshots", {})
     snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
 
@@ -321,23 +319,26 @@ def main():
     mail.select("INBOX")
 
     since_date = (datetime.now(IST) - timedelta(days=45)).strftime("%d-%b-%Y")
-    status, data = mail.search(None, f'(SINCE "{since_date}")')
+    query = f'(SINCE "{since_date}" FROM "{sender_filter}")' if sender_filter else f'(SINCE "{since_date}")'
+    status, data = mail.search(None, query)
     if status != "OK":
         mail.logout()
         return
 
     msg_ids = data[0].split()
+    print(f"IMAP found {len(msg_ids)} candidate emails from {sender_filter}")
     updated = 0
     matched = 0
+    seen_months = set()
 
-    for mid in msg_ids:
-        res, msg_data = mail.fetch(mid, "(RFC822)")
-        if res != "OK" or not msg_data or not msg_data[0]:
+    # Process NEWEST emails first so we only download 1 attachment per month
+    for mid in reversed(msg_ids):
+        res_hdr, hdr_data = mail.fetch(mid, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+        if res_hdr != "OK" or not hdr_data or not hdr_data[0]:
             continue
-        msg = email.message_from_bytes(msg_data[0][1])
-
-        sender = decode_mime_str(msg.get("From", "")).lower()
-        subject = decode_mime_str(msg.get("Subject", ""))
+        hdr_msg = email.message_from_bytes(hdr_data[0][1])
+        sender = decode_mime_str(hdr_msg.get("From", "")).lower()
+        subject = decode_mime_str(hdr_msg.get("Subject", ""))
         if sender_filter and sender_filter not in sender:
             continue
         if subject_filter and subject_filter not in subject.lower():
@@ -345,7 +346,7 @@ def main():
 
         matched += 1
         try:
-            dt = parsedate_to_datetime(msg.get("Date"))
+            dt = parsedate_to_datetime(hdr_msg.get("Date"))
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
             mail_date_ist = dt.astimezone(IST)
@@ -353,8 +354,18 @@ def main():
             mail_date_ist = datetime.now(IST)
 
         snap_date = mail_date_ist.strftime("%Y-%m-%d")
-        if verified_until and snap_date <= verified_until:
+        m_guess = parse_month_label(subject) or mail_date_ist.strftime("%b~%y")
+        if m_guess in seen_months:
             continue
+        if verified_until and snap_date <= verified_until:
+            print(f"Skipped {snap_date} (<= verified_until)")
+            continue
+
+        # Download full email ONLY for newest email of each month
+        res, msg_data = mail.fetch(mid, "(RFC822)")
+        if res != "OK" or not msg_data or not msg_data[0]:
+            continue
+        msg = email.message_from_bytes(msg_data[0][1])
 
         for part in msg.walk():
             if part.get_content_maintype() == "multipart":
@@ -371,10 +382,10 @@ def main():
                 continue
 
             m_key = parsed["monthLabel"]
+            seen_months.add(m_key)
             existing = snapshots.get(m_key)
-            if existing and existing.get("date", "") > snap_date:
-                continue
             if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
+                print(f"Up-to-date for {m_key} ({snap_date})")
                 continue
 
             snapshots[m_key] = parsed
