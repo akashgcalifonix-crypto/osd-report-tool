@@ -405,9 +405,11 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const DB_NAME = 'osd_process_report_v8';
+<script>
+const DB_NAME = 'osd_process_report_v9';
 const DB_STORE = 'state';
 const FEED_URL = 'data/osd_feed.json';
+const APP_PARSER_VERSION = 'v4';
 const LOSS_PRODUCTS_ORDER = ['Earbuds', 'Charging Case', 'Headphone', 'Smart Watch', 'DashCam', 'Power Bank', 'Overall'];
 
 const BASELINE_OS_REPORT = {
@@ -448,6 +450,7 @@ const BASELINE_OS_REPORT = {
 };
 
 let state = {
+  parserVersion: APP_PARSER_VERSION,
   verifiedUntil: '',
   modelSummary: [],
   partWise: [],
@@ -478,6 +481,7 @@ function openDB() {
   });
 }
 async function saveLocalState() {
+  state.parserVersion = APP_PARSER_VERSION;
   state.lastModified = new Date().toISOString();
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -497,10 +501,12 @@ async function loadLocalState() {
   });
 }
 async function clearLocalData() {
-  if (!confirm('Clear cached local data and reset to Wk37 baseline?')) return;
-  state = { verifiedUntil: '', modelSummary: [], partWise: [], dateWise: [], kb: { models: {}, materials: {} }, osReport: structuredClone(BASELINE_OS_REPORT), lastModified: '' };
-  await saveLocalState(); closeSettings(); renderAll();
-  toast('Local cache cleared.');
+  if (!confirm('Clear Local & Cloud stale cache and reset to Wk37 baseline?')) return;
+  state = { parserVersion: APP_PARSER_VERSION, verifiedUntil: '', modelSummary: [], partWise: [], dateWise: [], kb: { models: {}, materials: {} }, osReport: structuredClone(BASELINE_OS_REPORT), lastModified: '' };
+  await saveLocalState();
+  await pushToCloud(true);
+  closeSettings(); renderAll();
+  toast('Local & Cloud cache cleared! Now click Fetch Mail Now or Upload Excel.');
 }
 
 // ===================== HELPERS & VLOOKUP =====================
@@ -532,7 +538,6 @@ function normalizeDate(val, fallback = '', refYear = 2026) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (dmy) return `${dmy[3].length === 2 ? '20' + dmy[3] : dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  // Handle "14-Dec" or "1-Dec" (avoid Chrome defaulting to 2001!)
   const dmMon = s.match(/^(\d{1,2})[-/]([A-Za-z]{3})$/);
   if (dmMon) {
     const mons = { jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12' };
@@ -544,7 +549,6 @@ function normalizeDate(val, fallback = '', refYear = 2026) {
   const yr = dt.getFullYear() < 2010 ? refYear : dt.getFullYear();
   return `${yr}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
-
 function isoToExcelSerial(iso) {
   if (!iso) return 0;
   const t = Date.parse(iso + 'T00:00:00Z');
@@ -573,7 +577,6 @@ function inferMonthLabel(dateStr) {
   return `${mons[d.getMonth()]}~${String(d.getFullYear()).slice(-2)}`;
 }
 
-// Handles "Buds", "Earbuds", "Charging", "Charging Case", "Headphone", etc.
 function mapFloorToLossBucket(floorVal) {
   const f = String(floorVal || '').trim().toLowerCase();
   if (!f || f === '(no product)') return '';
@@ -640,16 +643,20 @@ async function pullFromCloud(silent = false) {
     });
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || 'Load failed');
-    if (json.data && (json.data.partWise || json.data.dateWise || json.data.modelSummary)) {
+    if (json.data && json.data.parserVersion === APP_PARSER_VERSION) {
       state = {
         ...state, ...json.data,
         kb: { models: {}, materials: {}, ...(json.data.kb || {}) },
         osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(json.data.osReport || {}) }
       };
       await saveLocalState(); renderAll();
+      document.getElementById('syncStatusText').textContent = `Cloud Pulled (${new Date().toLocaleTimeString()})`;
+      if (!silent) toast('Synced from Google Drive Cloud.');
+    } else if (json.data) {
+      // Ignore stale pre-v4 cloud cache (keep KB + baseline)
+      if (json.data.kb) state.kb = { models: {}, materials: {}, ...json.data.kb };
+      document.getElementById('syncStatusText').textContent = 'Skipped stale v1-v3 Cloud cache — loading fresh feed...';
     }
-    document.getElementById('syncStatusText').textContent = `Cloud Pulled (${new Date().toLocaleTimeString()})`;
-    if (!silent) toast('Synced from Google Drive Cloud.');
     return true;
   } catch (err) {
     document.getElementById('syncStatusText').textContent = `Cloud Pull Error: ${err.message}`;
@@ -696,7 +703,7 @@ function mergeParsedSheets(parsed, respectVerified = true) {
   if (parsed.partWise?.length) {
     const map = new Map(state.partWise.map(p => [p.id, p]));
     for (const p of parsed.partWise) {
-      if (!/^process$/i.test(String(p.rejType || '').trim())) continue; // STRICTLY Process only
+      if (!/^process$/i.test(String(p.rejType || '').trim())) continue;
       if (respectVerified && state.verifiedUntil && p.docDate <= state.verifiedUntil) continue;
       const prev = map.get(p.id);
       const matKb = state.kb.materials?.[String(p.material || '').toLowerCase()];
@@ -726,14 +733,16 @@ async function syncFromFeed(manual = false, preferApi = false) {
     const snaps = Object.values(feed.snapshots || {}).sort((a, b) => a.date.localeCompare(b.date));
     let totalMerged = 0;
     for (const snap of snaps) {
+      if (snap.parserVersion !== APP_PARSER_VERSION) continue; // Only load clean v4 snapshots
       if (state.verifiedUntil && snap.date <= state.verifiedUntil) continue;
       totalMerged += mergeParsedSheets(snap, true);
     }
     if (totalMerged > 0) {
       recalculateReportFrom3Sheets(true);
       await saveLocalState(); renderAll();
+      if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
       if (manual) toast('Synced latest mail feed.');
-    } else if (manual) toast('Feed checked — no new unverified mail data.');
+    } else if (manual) toast('Feed checked — no new v4 mail snapshots yet (upload Excel or commit fetch_email_osd.py & click Fetch Mail Now).');
   } catch (err) {
     if (manual) toast('Feed sync skipped/offline.');
   }
@@ -772,7 +781,6 @@ async function triggerFetchMailNow() {
       }
     }
     await syncFromFeed(true, true);
-    if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
     statusEl.textContent = `Mail synced (${new Date().toLocaleTimeString()})`;
   } catch (err) {
     statusEl.textContent = 'Fetch Mail Error';
@@ -809,7 +817,6 @@ function findHeaderInAoa(aoa, requiredWords) {
   return { idx: -1, headers: [] };
 }
 
-// Exact match first, then substring match (prevents "type" matching "rej type" or "material" matching "material description")
 function findCol(hl, ...candidates) {
   for (const cand of candidates) {
     const exact = hl.findIndex(h => h === cand);
@@ -857,7 +864,7 @@ async function ingestWorkbook(wb, filename) {
       continue;
     }
 
-    // 1. STRICTLY "Date wise" sheet
+    // 1. STRICTLY "Date wise"
     if (sLow.startsWith('datewise')) {
       const dwHead = findHeaderInAoa(aoa, ['date', 'model', 'process']);
       if (dwHead.idx === -1) continue;
@@ -883,7 +890,7 @@ async function ingestWorkbook(wb, filename) {
       continue;
     }
 
-    // 2. STRICTLY "Part Wise OS&d." sheet (ignores "Part Wise Rej" and "Process Data"!)
+    // 2. STRICTLY "Part Wise OS&d."
     if (sLow.includes('partwiseos')) {
       let pwHead = findHeaderInAoa(aoa, ['material', 'model', 'rej type']);
       if (pwHead.idx === -1) pwHead = findHeaderInAoa(aoa, ['material', 'reject']);
@@ -904,7 +911,7 @@ async function ingestWorkbook(wb, filename) {
         if (!model && !mat) continue;
         if (['total', 'summary', 'grand total'].includes(model.toLowerCase())) continue;
         const rejType = String(row[cRejType] || '').trim();
-        if (!/^process$/i.test(rejType)) continue; // STRICTLY Process only!
+        if (!/^process$/i.test(rejType)) continue;
 
         const dStr = normalizeDate(row[cDate], today, refYear);
         const rawFloor = String(row[cFloor] || '').trim(), rawType = String(row[cType] || '').trim();
@@ -928,7 +935,7 @@ async function ingestWorkbook(wb, filename) {
       continue;
     }
 
-    // 3. STRICTLY "Model wise Sumry" sheet
+    // 3. STRICTLY "Model wise Sumry"
     if (sLow.includes('modelwisesum') || (sLow.includes('model') && sLow.includes('sum'))) {
       let msHead = findHeaderInAoa(aoa, ['model', 'unit price']);
       if (msHead.idx === -1) msHead = findHeaderInAoa(aoa, ['model', 'prod']);
@@ -953,6 +960,12 @@ async function ingestWorkbook(wb, filename) {
   if (!parsed.modelSummary.length && !parsed.partWise.length && !parsed.dateWise.length && !osdUpdated) {
     toast('No Model wise Sumry / Date wise / Part Wise OS&d. sheets found.'); return;
   }
+
+  // Replace stale rows cleanly when uploading an Assembly Daily cumulative Excel
+  if (parsed.partWise.length) state.partWise = [];
+  if (parsed.dateWise.length) state.dateWise = [];
+  if (parsed.modelSummary.length) state.modelSummary = [];
+
   mergeParsedSheets(parsed, false);
   recalculateReportFrom3Sheets(true);
   await saveLocalState(); renderAll(); pushToCloud(true);
@@ -1231,7 +1244,7 @@ function renderSummaryTable() {
   const { rows, pairs } = getGroupedPairs();
   if (!rows.length) {
     document.getElementById('summaryPeriodLbl').textContent = '';
-    tbl.innerHTML = '<tbody><tr><td class="left" style="padding:20px;color:var(--muted);">No Process rows loaded yet.</td></tr></tbody>';
+    tbl.innerHTML = '<tbody><tr><td class="left" style="padding:20px;color:var(--muted);">No Process rows loaded yet. Upload Excel or click Fetch Mail Now.</td></tr></tbody>';
     return;
   }
   const dates = rows.map(r => r.docDate).sort();
@@ -1543,7 +1556,6 @@ async function exportCompleteHyperlinkedXlsx() {
   };
   const fx = (f, r) => ({ formula: f, result: r });
 
-  // SHEET 1: OS&D Report
   const wsO = wb.addWorksheet('OS&D Report', { views: [{ showGridLines: false }] });
   const { months, weeks, fy2526, periodData, lossMonths, lossData } = state.osReport;
   const fy2627Months = months.filter(m => !m.endsWith('_25') && !m.endsWith('_2025') && !['Jan_2026','Feb_2026','Mar~2026'].includes(m));
@@ -1576,7 +1588,6 @@ async function exportCompleteHyperlinkedXlsx() {
   });
   wsO.getColumn(2).width = 20; allCols.forEach((_, i) => { wsO.getColumn(3 + i).width = 13; });
 
-  // SHEET 2: Dashboard Summary
   const wsD = wb.addWorksheet('Dashboard Summary', { views: [{ showGridLines: false }] });
   const { byProd, totalProd, totalProc, totalQty } = computeProductStats(dw, pw);
   put(wsD, 1, 1, 'OS&D Dashboard Summary (Process Only)', { b: 1, sz: 14 });
@@ -1612,7 +1623,6 @@ async function exportCompleteHyperlinkedXlsx() {
   }
   [18, 16, 36, 22, 16, 14, 14, 10, 12, 15].forEach((w, i) => wsD.getColumn(i + 1).width = w);
 
-  // SHEET 3: Date & Family Loss
   const wkM = buildLossMatrix('family', 'week'), dtM = buildLossMatrix('family', 'date');
   if (wkM.items.length) {
     const wsF = wb.addWorksheet('Date & Family Loss', { views: [{ showGridLines: false }] });
@@ -1639,7 +1649,6 @@ async function exportCompleteHyperlinkedXlsx() {
     for (let c = 3; c <= Math.max(wkM.cols.length + 6, dtM.cols.length + 1); c++) wsF.getColumn(c).width = 14;
   }
 
-  // SHEET 4, 5 & PER-PAIR SHEETS (EVERY VALUE & TYPE HYPERLINKED!)
   if (rows.length) {
     const wsS = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });
     const wsR = wb.addWorksheet('Raw Data', { views: [{ showGridLines: false }] });
@@ -1837,7 +1846,7 @@ function escAttr(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;')
 
 window.addEventListener('DOMContentLoaded', async () => {
   const saved = await loadLocalState();
-  if (saved) {
+  if (saved && saved.parserVersion === APP_PARSER_VERSION) {
     state = { ...state, ...saved, kb: { models: {}, materials: {}, ...(saved.kb || {}) }, osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(saved.osReport || {}) } };
   }
   renderAll();
