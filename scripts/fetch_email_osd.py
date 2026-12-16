@@ -41,7 +41,7 @@ def to_num(val):
 
 
 def to_str(val):
-    return "" if val is None else str(val).strip()
+    return "" if val is None else re.sub(r"\s+", " ", str(val).replace("\xa0", " ")).strip()
 
 
 def normalize_date(val, fallback_date="", ref_year=None):
@@ -79,7 +79,7 @@ def parse_month_label(text):
 
 def find_header_row(rows, required_words):
     for idx, r in enumerate(rows[:25]):
-        cells = [re.sub(r"\s+", " ", to_str(c).lower()) for c in r]
+        cells = [to_str(c).lower() for c in r]
         if all(any(req in c for c in cells) for req in required_words):
             return idx, cells
     return None, []
@@ -303,46 +303,45 @@ def save_feed(feed):
         json.dump(feed, f, separators=(",", ":"), ensure_ascii=False)
 
 
-def main():
-    gmail_user = os.environ["GMAIL_USER"]
-    gmail_pass = os.environ["GMAIL_APP_PASSWORD"]
-    sender_filter = os.environ.get("MAIL_SENDER_FILTER", "Os_d.califonix@dixoninfo.com").strip().lower()
-    subject_filter = os.environ.get("MAIL_SUBJECT_FILTER", "Process/RMD value of Model Wise").strip().lower()
-
-    feed = load_feed()
-    verified_until = feed.get("verified_until", "") or ""
-    old_snaps = feed.get("snapshots", {})
-    snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
-
-    mail = imaplib.IMAP4_SSL("imap.gmail.com")
-    mail.login(gmail_user, gmail_pass)
-    mail.select("INBOX")
-
-    since_date = (datetime.now(IST) - timedelta(days=45)).strftime("%d-%b-%Y")
-    query = f'(SINCE "{since_date}" FROM "{sender_filter}")' if sender_filter else f'(SINCE "{since_date}")'
-    status, data = mail.search(None, query)
+def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, verified_until, snapshots):
+    status, _ = mail.select(folder_name, readonly=True)
     if status != "OK":
-        mail.logout()
-        return
+        return 0, 0
+    status, data = mail.search(None, f'(SINCE "{since_date}")')
+    if status != "OK" or not data or not data[0]:
+        return 0, 0
 
-    msg_ids = data[0].split()
-    print(f"IMAP found {len(msg_ids)} candidate emails from {sender_filter}")
-    updated = 0
+    msg_ids = data[0].split()[-200:]  # Last 200 recent messages
+    if not msg_ids:
+        return 0, 0
+
+    res_hdr, hdr_list = mail.fetch(b",".join(msg_ids), "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+    if res_hdr != "OK":
+        return 0, 0
+
+    candidates = []
+    for item in hdr_list:
+        if isinstance(item, tuple) and len(item) == 2:
+            m_seq = re.match(r"(\d+)\s", item[0].decode("ascii", errors="ignore"))
+            if m_seq:
+                candidates.append((m_seq.group(1).encode("ascii"), email.message_from_bytes(item[1])))
+
     matched = 0
+    updated = 0
     seen_months = set()
 
-    # Process NEWEST emails first so we only download 1 attachment per month
-    for mid in reversed(msg_ids):
-        res_hdr, hdr_data = mail.fetch(mid, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
-        if res_hdr != "OK" or not hdr_data or not hdr_data[0]:
-            continue
-        hdr_msg = email.message_from_bytes(hdr_data[0][1])
+    for seq_id, hdr_msg in reversed(candidates):
         sender = decode_mime_str(hdr_msg.get("From", "")).lower()
         subject = decode_mime_str(hdr_msg.get("Subject", ""))
+        subj_norm = re.sub(r"\s+", " ", subject).strip().lower()
+
         if sender_filter and sender_filter not in sender:
             continue
-        if subject_filter and subject_filter not in subject.lower():
-            continue
+        if subject_filter and subject_filter not in subj_norm:
+            # Also match prefix if user stored full month name in Secret
+            prefix = subject_filter.split("-")[0].strip()
+            if not (prefix and prefix in subj_norm):
+                continue
 
         matched += 1
         try:
@@ -355,14 +354,15 @@ def main():
 
         snap_date = mail_date_ist.strftime("%Y-%m-%d")
         m_guess = parse_month_label(subject) or mail_date_ist.strftime("%b~%y")
+        print(f"Found match [{folder_name}] {snap_date} | {subject}")
+
         if m_guess in seen_months:
             continue
         if verified_until and snap_date <= verified_until:
-            print(f"Skipped {snap_date} (<= verified_until)")
+            print(f"  -> Skipped (<= verified_until {verified_until})")
             continue
 
-        # Download full email ONLY for newest email of each month
-        res, msg_data = mail.fetch(mid, "(RFC822)")
+        res, msg_data = mail.fetch(seq_id, "(RFC822)")
         if res != "OK" or not msg_data or not msg_data[0]:
             continue
         msg = email.message_from_bytes(msg_data[0][1])
@@ -371,7 +371,7 @@ def main():
             if part.get_content_maintype() == "multipart":
                 continue
             filename = decode_mime_str(part.get_filename() or "")
-            if not filename.lower().endswith(".xlsx"):
+            if not (filename.lower().endswith(".xlsx") or filename.lower().endswith(".xlsm")):
                 continue
             payload = part.get_payload(decode=True)
             if not payload:
@@ -385,17 +385,40 @@ def main():
             seen_months.add(m_key)
             existing = snapshots.get(m_key)
             if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
-                print(f"Up-to-date for {m_key} ({snap_date})")
+                print(f"  -> Already up-to-date for {m_key}")
                 continue
 
             snapshots[m_key] = parsed
             updated += 1
 
-    feed["snapshots"] = snapshots
+    return matched, updated
+
+
+def main():
+    gmail_user = os.environ["GMAIL_USER"]
+    gmail_pass = os.environ["GMAIL_APP_PASSWORD"]
+    sender_filter = os.environ.get("MAIL_SENDER_FILTER", "Os_d.califonix@dixoninfo.com").strip().lower()
+    subject_filter = os.environ.get("MAIL_SUBJECT_FILTER", "Process/RMD value of Model Wise").strip().lower()
+
+    feed = load_feed()
+    verified_until = feed.get("verified_until", "") or ""
+    old_snaps = feed.get("snapshots", {})
+    snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
+
+    mail = imaplib.IMAP4_SSL("imap.gmail.com")
+    mail.login(gmail_user, gmail_pass)
+    since_date = (datetime.now(IST) - timedelta(days=30)).strftime("%d-%b-%Y")
+
+    matched, updated = scan_folder(mail, "INBOX", since_date, sender_filter, subject_filter, verified_until, snapshots)
+    if matched == 0:
+        matched, updated = scan_folder(mail, '"[Gmail]/All Mail"', since_date, sender_filter, subject_filter, verified_until, snapshots)
+
+    if snapshots:
+        feed["snapshots"] = snapshots
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
     mail.logout()
-    print(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(snapshots.keys())}")
+    print(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(feed.get('snapshots', {}).keys())}")
 
 
 if __name__ == "__main__":
