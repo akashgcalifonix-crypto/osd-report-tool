@@ -165,7 +165,6 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 continue
 
             i_doc_date = col_index(hl, "doc date", "date")
-            i_sloc = col_index(hl, "storage location", "storage")
             i_plant = col_index(hl, "plant")
             i_shift = col_index(hl, "shift")
             i_line = col_index(hl, "line no", "line")
@@ -208,7 +207,6 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 part_wise.append({
                     "id": f"{d_str}|{r_idx}|{mat}|{model}|{rej_qty}|{mov}",
                     "docDate": d_str,
-                    "storageLocation": to_str(r[i_sloc]) if 0 <= i_sloc < len(r) else "",
                     "plant": to_str(r[i_plant]) if 0 <= i_plant < len(r) else "",
                     "shift": to_str(r[i_shift]) if 0 <= i_shift < len(r) else "",
                     "lineNo": to_str(r[i_line]) if 0 <= i_line < len(r) else "",
@@ -279,7 +277,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
     file_hash = hashlib.sha256(xlsx_bytes).hexdigest()[:16]
     return {
         "parserVersion": PARSER_VERSION,
-        "snapshotKey": snap_date,
+        "snapshotKey": month_label,
         "date": snap_date,
         "monthLabel": month_label,
         "subject": subject,
@@ -302,7 +300,8 @@ def load_feed():
 def save_feed(feed):
     os.makedirs(os.path.dirname(FEED_PATH), exist_ok=True)
     with open(FEED_PATH, "w", encoding="utf-8") as f:
-        json.dump(feed, f, indent=2, ensure_ascii=False)
+        # Compact JSON keeps feed small & fast
+        json.dump(feed, f, separators=(",", ":"), ensure_ascii=False)
 
 
 def main():
@@ -313,7 +312,9 @@ def main():
 
     feed = load_feed()
     verified_until = feed.get("verified_until", "") or ""
-    snapshots = feed.setdefault("snapshots", {})
+    # Keep only latest cumulative snapshot per month so feed never exceeds GitHub limits
+    old_snaps = feed.get("snapshots", {})
+    snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
 
     mail = imaplib.IMAP4_SSL("imap.gmail.com")
     mail.login(gmail_user, gmail_pass)
@@ -369,17 +370,21 @@ def main():
             if not parsed:
                 continue
 
-            existing = snapshots.get(snap_date)
+            m_key = parsed["monthLabel"]
+            existing = snapshots.get(m_key)
+            if existing and existing.get("date", "") > snap_date:
+                continue
             if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
                 continue
 
-            snapshots[snap_date] = parsed
+            snapshots[m_key] = parsed
             updated += 1
 
+    feed["snapshots"] = snapshots
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
     mail.logout()
-    print(f"Done. Matched: {matched}, Updated: {updated}")
+    print(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(snapshots.keys())}")
 
 
 if __name__ == "__main__":
