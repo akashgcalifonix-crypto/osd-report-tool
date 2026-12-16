@@ -12,6 +12,7 @@ import openpyxl
 
 FEED_PATH = os.path.join("data", "osd_feed.json")
 IST = timezone(timedelta(hours=5, minutes=30))
+PARSER_VERSION = "v4"
 
 
 def decode_mime_str(value):
@@ -59,7 +60,6 @@ def normalize_date(val, fallback_date="", ref_year=None):
             return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
         except ValueError:
             pass
-    # Handle "14-Dec" or "1-Dec" without year
     m = re.match(r"^(\d{1,2})[-/]([A-Za-z]{3})$", s)
     if m:
         yr = ref_year or datetime.now(IST).year
@@ -86,7 +86,6 @@ def find_header_row(rows, required_words):
 
 
 def col_index(headers_lower, *candidates):
-    # Exact match first, then substring match
     for cand in candidates:
         for i, h in enumerate(headers_lower):
             if h == cand:
@@ -118,7 +117,6 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
 
         s_low = re.sub(r"[^a-z0-9]", "", sheet_name.lower())
 
-        # STRICTLY ONLY 3 SHEETS:
         # 1) "Date wise"
         if s_low.startswith("datewise"):
             h_idx, hl = find_header_row(rows, ["date", "model", "process"])
@@ -158,7 +156,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             print(f"  -> Parsed Date wise: {len(date_wise)} rows")
             continue
 
-        # 2) "Part Wise OS&d." (Strictly ignore "Part Wise Rej" and "Process Data")
+        # 2) "Part Wise OS&d." ONLY
         if "partwiseos" in s_low:
             h_idx, hl = find_header_row(rows, ["material", "model", "rej type"])
             if h_idx is None:
@@ -192,7 +190,6 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                 if model.lower() in ("total", "summary", "grand total"):
                     continue
 
-                # STRICTLY Process only (exclude RMD and anything else)
                 rej_type = to_str(r[i_rej_type]) if 0 <= i_rej_type < len(r) else ""
                 if rej_type.lower() != "process":
                     continue
@@ -281,6 +278,7 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
 
     file_hash = hashlib.sha256(xlsx_bytes).hexdigest()[:16]
     return {
+        "parserVersion": PARSER_VERSION,
         "snapshotKey": snap_date,
         "date": snap_date,
         "monthLabel": month_label,
@@ -372,7 +370,7 @@ def main():
                 continue
 
             existing = snapshots.get(snap_date)
-            if existing and existing.get("fileHash") == parsed["fileHash"]:
+            if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
                 continue
 
             snapshots[snap_date] = parsed
