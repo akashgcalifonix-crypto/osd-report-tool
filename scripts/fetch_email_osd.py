@@ -5,14 +5,21 @@ import io
 import json
 import os
 import re
+import socket
 from datetime import date, datetime, timedelta, timezone
 from email.header import decode_header
 from email.utils import parsedate_to_datetime
 import openpyxl
 
+socket.setdefaulttimeout(30)
+
 FEED_PATH = os.path.join("data", "osd_feed.json")
 IST = timezone(timedelta(hours=5, minutes=30))
 PARSER_VERSION = "v4"
+
+
+def log(msg):
+    print(msg, flush=True)
 
 
 def decode_mime_str(value):
@@ -77,14 +84,6 @@ def parse_month_label(text):
     return f"{m.group(1)[:3].capitalize()}~{m.group(2)[-2:]}"
 
 
-def find_header_row(rows, required_words):
-    for idx, r in enumerate(rows[:25]):
-        cells = [to_str(c).lower() for c in r]
-        if all(any(req in c for c in cells) for req in required_words):
-            return idx, cells
-    return None, []
-
-
 def col_index(headers_lower, *candidates):
     for cand in candidates:
         for i, h in enumerate(headers_lower):
@@ -97,8 +96,31 @@ def col_index(headers_lower, *candidates):
     return -1
 
 
+def stream_header_and_rows(ws, required_words):
+    """Stream rows without loading 1M empty formatted Excel rows."""
+    row_iter = ws.iter_rows(values_only=True)
+    header_cells = None
+    pre_rows = []
+
+    for idx, r in enumerate(row_iter):
+        cells = [to_str(c).lower() for c in r]
+        pre_rows.append(r)
+        if all(any(req in c for c in cells) for req in required_words):
+            header_cells = cells
+            break
+        if idx >= 25:
+            break
+
+    return header_cells, pre_rows, row_iter
+
+
+def is_empty_row(r):
+    return not any(c is not None and str(c).strip() != "" for c in r)
+
+
 def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
-    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
+    log(f"Opening workbook {filename} ({len(xlsx_bytes) // 1024} KB)...")
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), read_only=True, data_only=True)
     snap_date = mail_date_ist.strftime("%Y-%m-%d")
     ref_year = mail_date_ist.year
     month_label = parse_month_label(subject) or parse_month_label(filename)
@@ -107,20 +129,24 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
     part_wise = []
     date_wise = []
 
-    print(f"Sheets in {filename}: {wb.sheetnames}")
+    log(f"Sheets in {filename}: {wb.sheetnames}")
 
     for sheet_name in wb.sheetnames:
-        ws = wb[sheet_name]
-        rows = list(ws.iter_rows(values_only=True))
-        if not rows:
-            continue
-
         s_low = re.sub(r"[^a-z0-9]", "", sheet_name.lower())
 
+        # Skip all non-target sheets immediately without streaming their cells
+        is_dw = s_low.startswith("datewise")
+        is_pw = "partwiseos" in s_low
+        is_ms = "modelwisesum" in s_low or ("model" in s_low and "sum" in s_low)
+        if not (is_dw or is_pw or is_ms):
+            continue
+
+        ws = wb[sheet_name]
+
         # 1) "Date wise"
-        if s_low.startswith("datewise"):
-            h_idx, hl = find_header_row(rows, ["date", "model", "process"])
-            if h_idx is None:
+        if is_dw:
+            hl, _, row_iter = stream_header_and_rows(ws, ["date", "model", "process"])
+            if not hl:
                 continue
             i_date = col_index(hl, "date")
             i_model = col_index(hl, "model")
@@ -130,7 +156,15 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_unit = col_index(hl, "unit price", "unit cost")
             i_ttl_val = col_index(hl, "ttl value (e*f)", "ttl value", "total value")
 
-            for r in rows[h_idx + 1 :]:
+            empty_streak = 0
+            for r in row_iter:
+                if is_empty_row(r):
+                    empty_streak += 1
+                    if empty_streak >= 50:
+                        break
+                    continue
+                empty_streak = 0
+
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
                 if not model or model.lower() in ("total", "summary", "grand total"):
                     continue
@@ -153,17 +187,14 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "unitPrice": round(unit_price, 2),
                     "ttlProdValue": round(ttl_val, 2),
                 })
-            print(f"  -> Parsed Date wise: {len(date_wise)} rows")
+            log(f"  -> Parsed Date wise: {len(date_wise)} rows")
             continue
 
-        # 2) "Part Wise OS&d." ONLY
-        if "partwiseos" in s_low:
-            h_idx, hl = find_header_row(rows, ["material", "model", "rej type"])
-            if h_idx is None:
-                h_idx, hl = find_header_row(rows, ["material", "reject"])
-            if h_idx is None:
+        # 2) "Part Wise OS&d."
+        if is_pw:
+            hl, _, row_iter = stream_header_and_rows(ws, ["material", "model", "rej type"])
+            if not hl:
                 continue
-
             i_doc_date = col_index(hl, "doc date", "date")
             i_plant = col_index(hl, "plant")
             i_shift = col_index(hl, "shift")
@@ -181,7 +212,15 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_mov = col_index(hl, "movement type", "movement")
             i_group = col_index(hl, "group name", "group")
 
-            for r_idx, r in enumerate(rows[h_idx + 1 :], start=h_idx + 2):
+            empty_streak = 0
+            for r_idx, r in enumerate(row_iter, start=2):
+                if is_empty_row(r):
+                    empty_streak += 1
+                    if empty_streak >= 50:
+                        break
+                    continue
+                empty_streak = 0
+
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
                 mat = to_str(r[i_mat]) if 0 <= i_mat < len(r) else ""
                 if not model and not mat:
@@ -224,17 +263,15 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "groupName": to_str(r[i_group]) if 0 <= i_group < len(r) else "",
                     "status": "Active",
                 })
-            print(f"  -> Parsed Part Wise OS&d. (Process only): {len(part_wise)} rows")
+            log(f"  -> Parsed Part Wise OS&d. (Process only): {len(part_wise)} rows")
             continue
 
         # 3) "Model wise Sumry"
-        if "modelwisesum" in s_low or ("model" in s_low and "sum" in s_low):
-            h_idx, hl = find_header_row(rows, ["model", "unit price"])
-            if h_idx is None:
-                h_idx, hl = find_header_row(rows, ["model", "prod"])
-            if h_idx is None:
+        if is_ms:
+            hl, pre_rows, row_iter = stream_header_and_rows(ws, ["model", "unit price"])
+            if not hl:
                 continue
-            for r in rows[:h_idx]:
+            for r in pre_rows:
                 for c in r:
                     if isinstance(c, str) and "month" in c.lower() and not month_label:
                         month_label = parse_month_label(c)
@@ -246,7 +283,15 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
             i_odm = col_index(hl, "odm name", "odm")
             i_group = col_index(hl, "group name", "group")
 
-            for r in rows[h_idx + 1 :]:
+            empty_streak = 0
+            for r in row_iter:
+                if is_empty_row(r):
+                    empty_streak += 1
+                    if empty_streak >= 30:
+                        break
+                    continue
+                empty_streak = 0
+
                 model = to_str(r[i_model]) if 0 <= i_model < len(r) else ""
                 if not model or model.lower() in ("total", "summary", "grand total"):
                     continue
@@ -259,7 +304,9 @@ def parse_workbook_bytes(xlsx_bytes, filename, mail_date_ist, subject):
                     "prodValue": round(to_num(r[i_prod_val] if 0 <= i_prod_val < len(r) else 0), 2),
                     "processValue": round(to_num(r[i_proc_val] if 0 <= i_proc_val < len(r) else 0), 2),
                 })
-            print(f"  -> Parsed Model wise Sumry: {len(model_summary)} rows")
+            log(f"  -> Parsed Model wise Sumry: {len(model_summary)} rows")
+
+    wb.close()
 
     if not model_summary and not part_wise and not date_wise:
         return None
@@ -304,6 +351,7 @@ def save_feed(feed):
 
 
 def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, verified_until, snapshots):
+    log(f"Scanning {folder_name} since {since_date}...")
     status, _ = mail.select(folder_name, readonly=True)
     if status != "OK":
         return 0, 0
@@ -311,10 +359,8 @@ def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, ve
     if status != "OK" or not data or not data[0]:
         return 0, 0
 
-    msg_ids = data[0].split()[-200:]  # Last 200 recent messages
-    if not msg_ids:
-        return 0, 0
-
+    msg_ids = data[0].split()[-150:]
+    log(f"  -> Fetching headers for {len(msg_ids)} recent messages...")
     res_hdr, hdr_list = mail.fetch(b",".join(msg_ids), "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
     if res_hdr != "OK":
         return 0, 0
@@ -338,7 +384,6 @@ def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, ve
         if sender_filter and sender_filter not in sender:
             continue
         if subject_filter and subject_filter not in subj_norm:
-            # Also match prefix if user stored full month name in Secret
             prefix = subject_filter.split("-")[0].strip()
             if not (prefix and prefix in subj_norm):
                 continue
@@ -354,14 +399,15 @@ def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, ve
 
         snap_date = mail_date_ist.strftime("%Y-%m-%d")
         m_guess = parse_month_label(subject) or mail_date_ist.strftime("%b~%y")
-        print(f"Found match [{folder_name}] {snap_date} | {subject}")
+        log(f"Matched [{folder_name}] {snap_date} | {subject}")
 
         if m_guess in seen_months:
             continue
         if verified_until and snap_date <= verified_until:
-            print(f"  -> Skipped (<= verified_until {verified_until})")
+            log(f"  -> Skipped (<= verified_until {verified_until})")
             continue
 
+        log(f"  -> Downloading email body...")
         res, msg_data = mail.fetch(seq_id, "(RFC822)")
         if res != "OK" or not msg_data or not msg_data[0]:
             continue
@@ -385,7 +431,7 @@ def scan_folder(mail, folder_name, since_date, sender_filter, subject_filter, ve
             seen_months.add(m_key)
             existing = snapshots.get(m_key)
             if existing and existing.get("fileHash") == parsed["fileHash"] and existing.get("parserVersion") == PARSER_VERSION:
-                print(f"  -> Already up-to-date for {m_key}")
+                log(f"  -> Already up-to-date for {m_key}")
                 continue
 
             snapshots[m_key] = parsed
@@ -405,10 +451,12 @@ def main():
     old_snaps = feed.get("snapshots", {})
     snapshots = {k: v for k, v in old_snaps.items() if "~" in k and v.get("parserVersion") == PARSER_VERSION}
 
+    log(f"Connecting to imap.gmail.com as {gmail_user}...")
     mail = imaplib.IMAP4_SSL("imap.gmail.com")
     mail.login(gmail_user, gmail_pass)
-    since_date = (datetime.now(IST) - timedelta(days=30)).strftime("%d-%b-%Y")
+    log("Logged in to Gmail IMAP.")
 
+    since_date = (datetime.now(IST) - timedelta(days=15)).strftime("%d-%b-%Y")
     matched, updated = scan_folder(mail, "INBOX", since_date, sender_filter, subject_filter, verified_until, snapshots)
     if matched == 0:
         matched, updated = scan_folder(mail, '"[Gmail]/All Mail"', since_date, sender_filter, subject_filter, verified_until, snapshots)
@@ -418,7 +466,7 @@ def main():
     feed["last_fetched"] = datetime.now(IST).isoformat()
     save_feed(feed)
     mail.logout()
-    print(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(feed.get('snapshots', {}).keys())}")
+    log(f"Done. Matched: {matched}, Updated: {updated}, Months: {list(feed.get('snapshots', {}).keys())}")
 
 
 if __name__ == "__main__":
