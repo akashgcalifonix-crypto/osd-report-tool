@@ -16,6 +16,7 @@ permissions:
 jobs:
   fetch-mail:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,7 +37,7 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           MAIL_SENDER_FILTER: ${{ secrets.MAIL_SENDER_FILTER }}
           MAIL_SUBJECT_FILTER: ${{ secrets.MAIL_SUBJECT_FILTER }}
-        run: python scripts/fetch_email_osd.py
+        run: python -u scripts/fetch_email_osd.py
 
       - name: Commit updated feed
         run: |
