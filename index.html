@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OS&amp;D Process Report &amp; Daily Automation</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
@@ -22,12 +22,8 @@
       --red-tx: #b91c1c;
     }
     * { box-sizing: border-box; }
-    html, body {
+    body {
       margin: 0;
-      padding: 0;
-      width: 100%;
-      max-width: 100%;
-      overflow-x: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -36,7 +32,7 @@
     header {
       background: #ffffff;
       border-bottom: 2px solid var(--border);
-      padding: 12px 18px;
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
@@ -45,12 +41,10 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      width: 100%;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
-    .brand { min-width: 0; }
-    .brand h1 { margin: 0; font-size: 16px; color: #0f172a; }
-    .brand small { color: var(--muted); font-size: 11px; display: block; }
+    .brand h1 { margin: 0; font-size: 17px; color: #0f172a; }
+    .brand small { color: var(--muted); font-size: 11px; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     button, .btn {
       background: #ffffff;
@@ -78,20 +72,18 @@
       padding: 5px 8px;
       border-radius: 5px;
       font-size: 12px;
-      max-width: 100%;
     }
-    .container { padding: 14px 18px; max-width: 1760px; margin: 0 auto; width: 100%; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .container { padding: 16px 20px; max-width: 1760px; margin: 0 auto; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 11px 13px;
-      min-width: 0;
+      padding: 12px 14px;
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .card .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-    .card .val { font-size: 19px; font-weight: 700; margin-top: 4px; color: #0f172a; }
+    .card .val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #0f172a; }
     .card .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .upload-bar {
       background: var(--panel);
@@ -102,9 +94,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      min-width: 0;
     }
-    .mobile-drawer-toggle { display: none; width: 100%; margin-bottom: 10px; text-align: center; background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
     .tabs {
       display: flex;
       flex-wrap: wrap;
@@ -113,21 +103,20 @@
       margin-bottom: 14px;
       padding-bottom: 8px;
     }
-    .tab-btn { background: #e2e8f0; border: 1px solid #cbd5e1; color: #334155; white-space: nowrap; }
+    .tab-btn { background: #e2e8f0; border: 1px solid #cbd5e1; color: #334155; }
     .tab-btn.active { background: #0284c7; border-color: #0284c7; color: #ffffff; }
-    .tab-panel { display: none; min-width: 0; }
+    .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     .panel-box {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 14px;
-      margin-bottom: 14px;
-      min-width: 0;
+      margin-bottom: 16px;
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
-    .flex-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .table-wrap { overflow: auto; max-height: 60vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; width: 100%; }
+    .flex-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .table-wrap { overflow: auto; max-height: 60vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
     th, td { padding: 7px 10px; border: 1px solid #e2e8f0; text-align: right; }
     th {
@@ -147,107 +136,51 @@
     tr:hover td { background: #eff6ff; }
     tr.hl-row td { background: #dbeafe !important; }
     a.hlink { color: #0369a1; text-decoration: underline; cursor: pointer; font-weight: 600; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
     .pill { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
     .pill.ok { background: var(--green-bg); color: var(--green-tx); border: 1px solid #86efac; }
     .pill.bad { background: var(--red-bg); color: var(--red-tx); border: 1px solid #fca5a5; }
     td.cell-ok { background: var(--green-bg) !important; color: var(--green-tx); font-weight: 700; }
     td.cell-bad { background: var(--red-bg) !important; color: var(--red-tx); font-weight: 700; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; z-index: 60; padding: 10px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; z-index: 60; }
     .modal-backdrop.open { display: flex; }
-    .modal { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 18px; width: 100%; max-width: 540px; max-height: 90vh; overflow: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.18); }
+    .modal { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 18px; width: 95%; max-width: 540px; max-height: 90vh; overflow: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.18); }
     .modal h3 { margin-top: 0; color: #0369a1; }
     .form-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
-    .toast { position: fixed; bottom: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 600; display: none; z-index: 90; max-width: 90vw; }
+    .toast { position: fixed; bottom: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 600; display: none; z-index: 90; box-shadow: 0 4px 12px rgba(0,0,0,0.2); max-width: 90vw; }
     .num-input { width: 90px; text-align: right; }
-
-    /* Mobile Review Cards */
-    .m-card-list { display: none; flex-direction: column; gap: 10px; }
-    .m-card {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 11px 12px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-      cursor: pointer;
-    }
-    .m-card:active { background: #eff6ff; }
-    .m-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-    .m-card-title { font-weight: 700; font-size: 14px; color: #0369a1; }
-    .m-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .m-card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 12px; border-top: 1px solid #f1f5f9; padding-top: 7px; }
-    .m-card-kv span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
-    .m-card-kv b { font-size: 13px; color: #0f172a; }
-
-    /* ================= MOBILE VIEW MODE ================= */
-    body.view-mobile header { padding: 10px 12px; gap: 8px; }
-    body.view-mobile .brand h1 { font-size: 15px; }
-    body.view-mobile .toolbar { width: 100%; gap: 6px; }
-    body.view-mobile .toolbar button,
-    body.view-mobile .toolbar select { padding: 6px 9px; font-size: 11px; }
-    body.view-mobile .desktop-only-btn { display: none; }
-    body.view-mobile .container { padding: 10px 10px; max-width: 540px; }
-    body.view-mobile .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    body.view-mobile .card { padding: 9px 10px; }
-    body.view-mobile .card .val { font-size: 16px; }
-    body.view-mobile .mobile-drawer-toggle { display: block; }
-    body.view-mobile .upload-bar.collapsed { display: none; }
-    body.view-mobile .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
-    body.view-mobile .tab-btn { font-size: 12px; padding: 7px 11px; flex: 0 0 auto; }
-    body.view-mobile .grid2 { grid-template-columns: 1fr; }
-    body.view-mobile .panel-box { padding: 10px; }
-    body.view-mobile .m-card-list { display: flex; }
-    body.view-mobile .m-hide-table { display: none; }
-
-    /* ================= PC VIEW MODE (even on phone!) ================= */
-    body.view-pc .mobile-drawer-toggle { display: none !important; }
-    body.view-pc .upload-bar { display: flex !important; }
-    body.view-pc .m-card-list { display: none !important; }
-    body.view-pc .m-hide-table { display: block !important; }
-    body.view-pc .cards { grid-template-columns: repeat(5, minmax(160px, 1fr)); }
   </style>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <h1>OS&amp;D Process Automation</h1>
+    <h1>OS&amp;D Process Automation (White Theme | &le;0.25% Green / &gt;0.25% Red)</h1>
     <small id="syncStatusText">Initializing... (Auto-Sync: 10 AM – 1 PM IST)</small>
   </div>
   <div class="toolbar">
-    <label title="Switch between Mobile Card Review View and PC Spreadsheet View">
-      View:
-      <select id="viewModeSelect" onchange="setViewMode(this.value)">
-        <option value="auto">Auto</option>
-        <option value="mobile">Mobile View</option>
-        <option value="pc">PC View</option>
-      </select>
-    </label>
-    <button class="primary" id="btnFetchMailNow" onclick="triggerFetchMailNow()">Fetch Mail</button>
+    <label>Verified Until: <input type="date" id="verifiedUntilInput" /></label>
+    <button onclick="saveVerifiedLock()">Lock Date</button>
+    <button onclick="syncFromFeed(true, true)">Refresh Feed</button>
+    <button class="primary" id="btnFetchMailNow" onclick="triggerFetchMailNow()">Fetch Mail Now</button>
     <button class="primary" onclick="pullFromCloud()">Pull Cloud</button>
     <button class="success" onclick="pushToCloud()">Push Cloud</button>
-    <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Export .xlsx</button>
-    <button class="desktop-only-btn" onclick="syncFromFeed(true, true)">Refresh Feed</button>
-    <label class="desktop-only-btn">Verified Until: <input type="date" id="verifiedUntilInput" /></label>
-    <button class="desktop-only-btn" onclick="saveVerifiedLock()">Lock Date</button>
-    <button class="desktop-only-btn" onclick="saveKnowledgeBase()">Save KB</button>
-    <button onclick="openSettings()">Settings</button>
+    <button onclick="saveKnowledgeBase()">Save KB</button>
+    <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Download Full Report (.xlsx)</button>
+    <button onclick="openSettings()">Cloud / API Settings</button>
   </div>
 </header>
 
 <div class="container">
   <div class="cards" id="kpiCards"></div>
 
-  <button class="mobile-drawer-toggle" id="mobileDrawerBtn" onclick="toggleMobileControls()">&#9881; Show Import, Filters &amp; Lock Controls</button>
-
-  <!-- IMPORT & GLOBAL FILTERS BAR -->
-  <div class="upload-bar collapsed" id="controlsDrawer">
+  <div class="upload-bar">
     <div class="flex-row" style="justify-content:space-between;">
       <div class="flex-row">
-        <strong>Import:</strong>
+        <strong>Import Data:</strong>
         <label class="btn">
-          Excel (.xlsx/.xls)
+          Assembly Daily / OS&amp;D Excel (.xlsx/.xls)
           <input type="file" id="excelFileInput" accept=".xlsx,.xlsm,.xls,.csv" hidden onchange="handleExcelUpload(event)" />
         </label>
         <label class="btn">
@@ -255,19 +188,17 @@
           <input type="file" id="emlFileInput" accept=".eml" hidden onchange="handleEmlUpload(event)" />
         </label>
         <label class="btn">
-          Image (OCR)
+          Screenshot (OCR / Ctrl+V)
           <input type="file" id="imgFileInput" accept="image/*" hidden onchange="handleImageUpload(event)" />
         </label>
-        <button onclick="syncFromFeed(true, true)">Refresh Feed</button>
-        <button onclick="saveKnowledgeBase()">Save KB</button>
       </div>
       <div class="flex-row">
-        <label>Verified Until: <input type="date" id="verifiedUntilInputMob" onchange="document.getElementById('verifiedUntilInput').value=this.value;" /></label>
-        <button onclick="saveVerifiedLock()">Lock Date</button>
-        <label>Commit → Week: <input type="text" id="targetWeekInput" value="Wk38" style="width:65px;" /></label>
+        <label>Commit Dates → Week:
+          <input type="text" id="targetWeekInput" value="Wk38" style="width:68px;" />
+        </label>
         <button class="success" onclick="commitFilteredDatesToWeek()">Update Week</button>
-        <label><input type="checkbox" id="preserveWk37" checked /> Protect Wk1–37</label>
-        <button class="primary" onclick="recalculateReportFrom3Sheets()">Recalc Wk38+</button>
+        <label><input type="checkbox" id="preserveWk37" checked /> Protect Wk1–Wk37</label>
+        <button class="primary" onclick="recalculateReportFrom3Sheets()">Recalc Wk38+ &amp; Month</button>
       </div>
     </div>
 
@@ -289,30 +220,29 @@
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('tabDashboard', this)">1. Dashboard</button>
-    <button class="tab-btn" onclick="switchTab('tabSummary', this)">2. Summary (Hyperlinked)</button>
-    <button class="tab-btn" onclick="switchTab('tabModelDetail', this)">3. Detail Sheet</button>
-    <button class="tab-btn" onclick="switchTab('tabDateFamilyLoss', this)">4. Family Loss Rate %</button>
-    <button class="tab-btn" onclick="switchTab('tabWkReport', this)">5. OS&amp;D Report (Wk37+)</button>
-    <button class="tab-btn" onclick="switchTab('tabPartWise', this)">6. Part Wise OS&amp;d.</button>
-    <button class="tab-btn" onclick="switchTab('tabDateWise', this)">7. Date &amp; Model Sumry</button>
+    <button class="tab-btn active" onclick="switchTab('tabDashboard', this)">1. Dashboard (Product Loss, Materials, Lines, Floor, Type)</button>
+    <button class="tab-btn" onclick="switchTab('tabSummary', this)">2. Summary (Hyperlinked + Prod Value + Loss %)</button>
+    <button class="tab-btn" onclick="switchTab('tabModelDetail', this)">3. Model / Family Detail Sheet</button>
+    <button class="tab-btn" onclick="switchTab('tabDateFamilyLoss', this)">4. Date-Wise &amp; Model-Family Loss Rate %</button>
+    <button class="tab-btn" onclick="switchTab('tabWkReport', this)">5. OS&amp;D Report (Wk1–Wk37+ &amp; Monthly Loss)</button>
+    <button class="tab-btn" onclick="switchTab('tabPartWise', this)">6. Part Wise OS&amp;d. (Process Review)</button>
+    <button class="tab-btn" onclick="switchTab('tabDateWise', this)">7. Date wise &amp; Model wise Sumry</button>
   </div>
 
-  <!-- TAB 1: DASHBOARD -->
   <div id="tabDashboard" class="tab-panel active">
     <div class="panel-box">
       <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
         <div>
           <b>Product-Wise Loss Rate Dashboard</b>
-          <span style="color:var(--muted); margin-left:6px;">(&le;0.25% Green | &gt;0.25% Red)</span>
+          <span style="color:var(--muted); margin-left:8px;"><b>Buds/Earbuds &amp; Charging Case</b> share Earbuds Production Value; Scrap Value is separate by Floor. (&le;0.25% Green | &gt;0.25% Red)</span>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th class="sticky-col left">Product</th><th>Prod Qty</th><th>Prod Value (INR)</th>
-              <th>Scrap Value (INR)</th><th>Loss Rate %</th><th>Share %</th>
+              <th class="sticky-col left">Product</th><th>Production Qty</th><th>Production Value (INR)</th>
+              <th>Process Scrap / Loss Value (INR)</th><th>Loss Rate %</th><th>Share of Total Loss</th>
             </tr>
           </thead>
           <tbody id="dashProductBody"></tbody>
@@ -321,11 +251,8 @@
     </div>
 
     <div class="panel-box">
-      <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Top 20 High-Cost Materials Punched (Tap to Inspect)</b>
-      </div>
-      <div class="m-card-list" id="dashMatMobileCards"></div>
-      <div class="table-wrap m-hide-table" style="max-height:420px;">
+      <b>Top 20 High-Cost Materials Punched (Full-Width View — Click Material to Open Sheet)</b>
+      <div class="table-wrap" style="margin-top:8px; max-height:420px;">
         <table>
           <thead>
             <tr>
@@ -339,7 +266,7 @@
     </div>
 
     <div class="panel-box">
-      <b>Line-Wise Rejection Breakdown (Tap Line to Filter)</b>
+      <b>Line-Wise Rejection Breakdown (Click Line to Filter)</b>
       <div class="table-wrap" style="margin-top:8px; max-height:360px;">
         <table>
           <thead><tr><th class="sticky-col left">Line No</th><th class="left">Plant / Shift</th><th class="left">Top Model / Family</th><th>Entries</th><th>Reject Qty</th><th>Reject Value (INR)</th><th>% Share</th></tr></thead>
@@ -350,20 +277,20 @@
 
     <div class="grid2">
       <div class="panel-box">
-        <b>Floor-Wise Breakdown</b>
+        <b>Floor-Wise Breakdown (Click Floor to Filter)</b>
         <div class="table-wrap" style="margin-top:8px; max-height:340px;">
           <table>
-            <thead><tr><th class="sticky-col left">Floor (Product)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value</th><th>% Share</th></tr></thead>
+            <thead><tr><th class="sticky-col left">Floor (Product)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value (INR)</th><th>% Share</th></tr></thead>
             <tbody id="dashFloorBody"></tbody>
           </table>
         </div>
       </div>
 
       <div class="panel-box">
-        <b>Type-Wise Breakdown (PCBA, Molding, Speaker...)</b>
+        <b>Type-Wise Breakdown (PCBA, Molding, Speaker, etc. — Click Type)</b>
         <div class="table-wrap" style="margin-top:8px; max-height:340px;">
           <table>
-            <thead><tr><th class="sticky-col left">Type (Material Type)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value</th><th>% Share</th></tr></thead>
+            <thead><tr><th class="sticky-col left">Type (Material Type)</th><th>Entries</th><th>Reject Qty</th><th>Reject Value (INR)</th><th>% Share</th></tr></thead>
             <tbody id="dashTypeBody"></tbody>
           </table>
         </div>
@@ -371,46 +298,44 @@
     </div>
   </div>
 
-  <!-- TAB 2: SUMMARY (WITH MOBILE CARD REVIEW + PC TABLE) -->
   <div id="tabSummary" class="tab-panel">
     <div class="panel-box flex-row" style="justify-content:space-between;">
       <div>
-        <b>Model &amp; Product Summary (Prod Value + Loss Rate %)</b>
-        <div id="summaryPeriodLbl" style="color:var(--muted); font-size:11px;"></div>
+        <b>Model &amp; Product Wise OS&amp;D Rejection Summary (With Production Value &amp; Loss Rate %)</b>
+        <span id="summaryPeriodLbl" style="color:var(--muted); margin-left:10px;"></span>
       </div>
       <div class="flex-row">
-        <select id="groupByMode" onchange="onGroupByChange()">
-          <option value="family">Group: Family Name</option>
-          <option value="model">Group: Individual Model</option>
-        </select>
-        <input type="text" id="sumSearch" placeholder="Search Model / Floor / Type..." oninput="renderSummaryTable()" />
-        <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Export .xlsx</button>
+        <label>Group By:
+          <select id="groupByMode" onchange="onGroupByChange()">
+            <option value="family">Model Family Name (Group name)</option>
+            <option value="model">Individual Model</option>
+          </select>
+        </label>
+        <input type="text" id="sumSearch" placeholder="Search Model / Family / Floor / Type..." oninput="renderSummaryTable()" />
+        <button class="warn" onclick="exportCompleteHyperlinkedXlsx()">Download Hyperlinked .xlsx</button>
       </div>
     </div>
-    <div class="m-card-list" id="summaryMobileCards"></div>
-    <div class="table-wrap m-hide-table"><table id="summaryTable"></table></div>
+    <div class="table-wrap"><table id="summaryTable"></table></div>
   </div>
 
-  <!-- TAB 3: DETAIL SHEET -->
   <div id="tabModelDetail" class="tab-panel">
     <div class="panel-box flex-row" style="justify-content:space-between;">
       <div class="flex-row">
-        <button onclick="switchTab('tabSummary', document.querySelectorAll('.tab-btn')[1])">&larr; Back</button>
-        <select id="pairSelect" onchange="selectedHighlightCate=''; renderModelDetail();"></select>
-        <input type="text" id="detailCateFilter" placeholder="Highlight Type..." oninput="selectedHighlightCate=this.value; renderModelDetail();" style="width:120px;" />
+        <button onclick="switchTab('tabSummary', document.querySelectorAll('.tab-btn')[1])">&larr; Back to Summary</button>
+        <label>Select Sheet: <select id="pairSelect" onchange="selectedHighlightCate=''; renderModelDetail();"></select></label>
+        <label>Highlight Type: <input type="text" id="detailCateFilter" placeholder="All Types" oninput="selectedHighlightCate=this.value; renderModelDetail();" style="width:120px;" /></label>
       </div>
-      <span id="pairMetaLbl" style="color:var(--muted); font-size:11px;"></span>
+      <span id="pairMetaLbl" style="color:var(--muted);"></span>
     </div>
     <div id="pairDetailContainer"></div>
   </div>
 
-  <!-- TAB 4: DATE-WISE & MODEL-FAMILY LOSS RATE -->
   <div id="tabDateFamilyLoss" class="tab-panel">
     <div class="panel-box">
-      <b>Date-Wise Production &amp; Process Loss Rate (&le;0.25% Green | &gt;0.25% Red)</b>
+      <b>Date-Wise Production &amp; Process Loss Rate Summary (&le;0.25% Green | &gt;0.25% Red)</b>
       <div class="table-wrap" style="margin-top:8px; max-height:300px;">
         <table>
-          <thead><tr><th class="sticky-col left">Date</th><th>Week</th><th>Models</th><th>Prod Qty</th><th>Prod Value INR</th><th>Process INR</th><th>Loss %</th></tr></thead>
+          <thead><tr><th class="sticky-col left">Date</th><th>Fiscal Week</th><th>Models Active</th><th>Production Qty</th><th>Production Value INR</th><th>Process Scrap INR</th><th>Daily Loss Rate %</th></tr></thead>
           <tbody id="dailyOverallBody"></tbody>
         </table>
       </div>
@@ -418,28 +343,27 @@
 
     <div class="panel-box">
       <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Model / Family Loss Rate %</b>
+        <b>Model / Family Loss Rate % (VLOOKUP from Model wise Sumry + Date wise)</b>
         <div class="flex-row">
           <select id="lossDimMode" onchange="renderDateFamilyLossTab()">
-            <option value="family">By Model Family</option>
+            <option value="family">By Model Family (Group name)</option>
             <option value="model">By Individual Model</option>
           </select>
           <select id="lossTimeMode" onchange="renderDateFamilyLossTab()">
-            <option value="week">Weekly (Wk36, Wk37...)</option>
-            <option value="date">Date-Wise</option>
+            <option value="week">Weekly Columns (Wk36, Wk37...)</option>
+            <option value="date">Date-Wise Columns (Every Date)</option>
           </select>
-          <input type="text" id="flSearch" placeholder="Filter..." oninput="renderDateFamilyLossTab()" />
+          <input type="text" id="flSearch" placeholder="Filter Model / Family..." oninput="renderDateFamilyLossTab()" />
         </div>
       </div>
       <div class="table-wrap" style="max-height:460px;"><table id="familyLossTable"></table></div>
     </div>
   </div>
 
-  <!-- TAB 5: MASTER OS&D REPORT -->
   <div id="tabWkReport" class="tab-panel">
     <div class="panel-box">
       <div class="flex-row" style="justify-content:space-between; margin-bottom:10px;">
-        <div><b>Process Scrap Rate % (Wk1–Wk37 &amp; Dec~26)</b></div>
+        <div><b>Process Scrap Rate % (Wk1–Wk37 &amp; Dec~26 Loaded, &le;0.25% Green | &gt;0.25% Red)</b></div>
         <div class="flex-row">
           <input type="text" id="newColName" placeholder="e.g. Wk38 or Jan~27" style="width:130px;" />
           <select id="newColType"><option value="week">Add Week</option><option value="month">Add Month</option></select>
@@ -453,7 +377,7 @@
       <div class="flex-row" style="justify-content:space-between; margin-bottom:10px;">
         <div><b>Loss Report (Product-Wise % — Process Only)</b></div>
         <select id="lossViewMode" onchange="renderLossReport()">
-          <option value="month">Monthly Loss Report</option>
+          <option value="month">Monthly Loss Report (Apr~26 → Dec~26+)</option>
           <option value="week">Weekly Loss Report (Wk37+)</option>
         </select>
       </div>
@@ -461,13 +385,12 @@
     </div>
   </div>
 
-  <!-- TAB 6: PART WISE OS&D. -->
   <div id="tabPartWise" class="tab-panel">
     <div class="panel-box flex-row" style="justify-content:space-between;">
       <div class="flex-row">
-        <input type="text" id="pwSearch" placeholder="Search Material / Model / Line..." oninput="renderPartWise()" />
+        <input type="text" id="pwSearch" placeholder="Search Material / Model / Family / Line..." oninput="renderPartWise()" />
         <input type="date" id="pwDateFilter" onchange="renderPartWise()" />
-        <select id="pwProdFilter" onchange="renderPartWise()"><option value="">All Products</option></select>
+        <select id="pwProdFilter" onchange="renderPartWise()"><option value="">All Products (Floor)</option></select>
         <select id="pwCateFilter" onchange="renderPartWise()"><option value="">All Types</option></select>
         <select id="pwStatusFilter" onchange="renderPartWise()">
           <option value="">All Status</option><option>Active</option><option>Hold</option><option>Excluded</option>
@@ -480,8 +403,8 @@
         <thead>
           <tr>
             <th class="sticky-col left">DocDate</th><th>Status</th><th>Product (Floor)</th><th>Type (Cate)</th><th>Line No</th>
-            <th>Material</th><th class="left">Material description</th><th class="left">Model</th><th class="left">Family</th>
-            <th>Rej Type</th><th>Price</th><th>Reject Qty</th><th>Reject Value</th><th>Movement</th><th>Remark</th><th>Plant</th><th>Shift</th>
+            <th>Material</th><th class="left">Material description</th><th class="left">Model</th><th class="left">Family (VLOOKUP)</th>
+            <th>Rej Type</th><th>Price</th><th>Reject Qty</th><th>Reject Value</th><th>Movement Type</th><th>Remark</th><th>Plant</th><th>Shift</th>
           </tr>
         </thead>
         <tbody id="partWiseBody"></tbody>
@@ -489,19 +412,18 @@
     </div>
   </div>
 
-  <!-- TAB 7: DATE WISE & MODEL WISE SUMRY -->
   <div id="tabDateWise" class="tab-panel">
     <div class="panel-box">
       <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Date wise (Process Only)</b>
+        <b>Date wise (Process Only — Production Value &amp; Process INR)</b>
         <input type="text" id="dwFilterTxt" placeholder="Filter Model / Family..." oninput="renderDateWiseAndSumry()" />
       </div>
       <div class="table-wrap" style="max-height:340px;">
         <table>
           <thead>
             <tr>
-              <th class="sticky-col left">Date</th><th>Week</th><th class="left">Model</th><th class="left">Family</th>
-              <th>Process INR</th><th>Process Rej Qty</th><th>Prod Qty</th><th>Unit Price</th><th>Ttl Prod Value</th><th>Loss %</th>
+              <th class="sticky-col left">Date</th><th>Week</th><th class="left">Model</th><th class="left">Family (Group name)</th>
+              <th>Process INR</th><th>Process Rej Qty</th><th>Prod Qty</th><th>Unit Price</th><th>Ttl Prod Value</th><th>Loss Rate %</th>
             </tr>
           </thead>
           <tbody id="dateWiseBody"></tbody>
@@ -510,7 +432,7 @@
     </div>
     <div class="panel-box">
       <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
-        <b>Model wise Sumry (Family &amp; Unit Cost Master)</b>
+        <b>Model wise Sumry (Model → Family VLOOKUP &amp; Unit Cost Master)</b>
         <input type="text" id="msFilterTxt" placeholder="Filter Model / Family / ODM..." oninput="renderDateWiseAndSumry()" />
       </div>
       <div class="table-wrap" style="max-height:340px;">
@@ -539,15 +461,8 @@
 
 <div class="modal-backdrop" id="settingsModal">
   <div class="modal">
-    <h3>Settings (Preview Mode, Cloud Sync &amp; GitHub Fetch)</h3>
+    <h3>Cloud Sync &amp; GitHub Fetch Settings</h3>
     <div class="form-grid">
-      <label>Preview Layout Mode (Mobile vs PC)
-        <select id="cfgViewMode">
-          <option value="auto">Auto (Mobile on Phone, PC on Desktop)</option>
-          <option value="mobile">Mobile View (Easy Card Review)</option>
-          <option value="pc">PC View (Full Wide Excel Tables)</option>
-        </select>
-      </label>
       <label>Google Apps Script Web App URL (CLOUD_API_URL)
         <input type="text" id="cfgCloudUrl" placeholder="https://script.google.com/macros/s/.../exec" />
       </label>
@@ -560,15 +475,19 @@
       <label>GitHub Repo Name
         <input type="text" id="cfgGhRepo" placeholder="osd-report-tool" />
       </label>
-      <label>GitHub PAT (Fine-grained Token: Actions R/W + Contents Read)
-        <input type="password" id="cfgGhToken" placeholder="github_pat_..." />
+      <label>GitHub PAT (Classic: repo + workflow | OR Fine-grained: Actions R/W + Contents Read)
+        <input type="password" id="cfgGhToken" placeholder="ghp_... or github_pat_..." />
       </label>
       <label>Optional Gemini API Key
         <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
       </label>
     </div>
+    <div id="ghTestResult" style="margin-top:8px;font-size:12px;font-weight:600;"></div>
     <div class="flex-row" style="justify-content:space-between; margin-top:14px;">
-      <button class="danger" onclick="clearLocalData()">Clear Local Cache</button>
+      <div class="flex-row">
+        <button class="danger" onclick="clearLocalData()">Clear Local Cache</button>
+        <button onclick="testGitHubConnection()">Test GitHub Token</button>
+      </div>
       <div class="flex-row">
         <button onclick="closeSettings()">Cancel</button>
         <button class="primary" onclick="saveSettings()">Save Settings</button>
@@ -635,7 +554,6 @@ let state = {
 };
 
 let settings = {
-  viewMode: localStorage.getItem('osd_view_mode') || 'auto',
   cloudUrl: localStorage.getItem('osd_cloud_url') || '',
   accessPin: localStorage.getItem('osd_access_pin') || '',
   geminiKey: localStorage.getItem('osd_gemini_key') || '',
@@ -645,36 +563,6 @@ let settings = {
 };
 let selectedPairKey = '';
 let selectedHighlightCate = '';
-
-// ===================== VIEW MODE (MOBILE / PC) =====================
-function applyViewMode() {
-  const mode = settings.viewMode || 'auto';
-  const effective = mode === 'auto' ? (window.innerWidth <= 820 ? 'mobile' : 'pc') : mode;
-  document.body.classList.remove('view-mobile', 'view-pc');
-  document.body.classList.add(effective === 'mobile' ? 'view-mobile' : 'view-pc');
-  const sel = document.getElementById('viewModeSelect');
-  if (sel) sel.value = mode;
-  if (effective === 'pc') {
-    document.getElementById('controlsDrawer')?.classList.remove('collapsed');
-  }
-}
-
-function setViewMode(mode) {
-  settings.viewMode = mode;
-  localStorage.setItem('osd_view_mode', mode);
-  applyViewMode();
-  toast(`Switched to ${mode.toUpperCase()} preview`);
-}
-
-function toggleMobileControls() {
-  const drawer = document.getElementById('controlsDrawer');
-  const btn = document.getElementById('mobileDrawerBtn');
-  drawer.classList.toggle('collapsed');
-  btn.innerHTML = drawer.classList.contains('collapsed')
-    ? '&#9881; Show Import, Filters &amp; Lock Controls'
-    : '&#10005; Hide Import &amp; Filters';
-}
-window.addEventListener('resize', () => { if ((settings.viewMode || 'auto') === 'auto') applyViewMode(); });
 
 // ===================== INDEXEDDB =====================
 function openDB() {
@@ -719,7 +607,7 @@ function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
 }
 function num(v) {
   if (typeof v === 'number') return isFinite(v) ? v : 0;
@@ -815,7 +703,7 @@ function getFamilyForPart(p) {
   return g || getModelMeta(p.model).groupName || p.model;
 }
 
-// ===================== CLOUD SYNC & 1-CLICK FETCH =====================
+// ===================== CLOUD SYNC & SMART GITHUB FETCH =====================
 async function pushToCloud(silent = false) {
   if (!settings.cloudUrl || !settings.accessPin) {
     if (!silent) toast('Set Cloud URL & PIN in Settings first.');
@@ -870,30 +758,64 @@ async function pullFromCloud(silent = false) {
   }
 }
 
+function cleanToken(t) {
+  return String(t || '').replace(/[\r\n\s]+/g, '').trim();
+}
+
+async function testGitHubConnection() {
+  const owner = document.getElementById('cfgGhOwner').value.trim() || 'akashgcalifonix-crypto';
+  const repo = document.getElementById('cfgGhRepo').value.trim() || 'osd-report-tool';
+  const tok = cleanToken(document.getElementById('cfgGhToken').value);
+  const out = document.getElementById('ghTestResult');
+  if (!tok) { out.style.color = '#b91c1c'; out.textContent = 'Enter a GitHub PAT first.'; return; }
+
+  out.style.color = '#0369a1'; out.textContent = 'Testing GitHub API...';
+  const headers = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  try {
+    const rRepo = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { cache: 'no-store', headers });
+    if (rRepo.status === 401) { out.style.color = '#b91c1c'; out.textContent = '401 Bad Credentials: Token galat ya expired hai. Naya Classic Token (repo + workflow) banayein.'; return; }
+    if (rRepo.status === 404) { out.style.color = '#b91c1c'; out.textContent = `404: Repo "${owner}/${repo}" nahi mila ya token ko access nahi hai.`; return; }
+    if (!rRepo.ok) { out.style.color = '#b91c1c'; out.textContent = `Repo check failed (${rRepo.status})`; return; }
+    const repoJson = await rRepo.json();
+
+    const rWf = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows`, { cache: 'no-store', headers });
+    if (rWf.status === 403) { out.style.color = '#b91c1c'; out.textContent = '403: Token me "Actions: Read & Write" (ya Classic me "workflow") permission missing hai.'; return; }
+    const wfJson = await rWf.json();
+    const wfs = wfJson.workflows || [];
+    out.style.color = '#15803d';
+    out.textContent = `Success! Branch: ${repoJson.default_branch} | Workflows found: ${wfs.map(w => w.path.split('/').pop()).join(', ') || 'None'}`;
+  } catch (e) {
+    out.style.color = '#b91c1c'; out.textContent = 'Network Error: ' + e.message;
+  }
+}
+
 async function fetchLatestFeedJson(preferApi = false) {
   const owner = settings.ghOwner || 'akashgcalifonix-crypto';
   const repo = settings.ghRepo || 'osd-report-tool';
+  const tok = cleanToken(settings.ghToken);
 
-  if (preferApi && settings.ghToken) {
+  if (preferApi && tok) {
     try {
       const apiRes = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${FEED_URL}?ref=main`,
-        { cache: 'no-store', headers: { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }
+        `https://api.github.com/repos/${owner}/${repo}/contents/${FEED_URL}`,
+        { cache: 'no-store', headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }
       );
       if (apiRes.ok) return await apiRes.json();
     } catch (_) {}
 
     try {
+      const rRepo = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { cache: 'no-store', headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } });
+      const defBranch = rRepo.ok ? (await rRepo.json()).default_branch : 'main';
       const treeRes = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/git/trees/main?recursive=1`,
-        { cache: 'no-store', headers: { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } }
+        `https://api.github.com/repos/${owner}/${repo}/git/trees/${defBranch}?recursive=1`,
+        { cache: 'no-store', headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } }
       );
       if (treeRes.ok) {
         const node = (await treeRes.json()).tree?.find(t => t.path === FEED_URL);
         if (node?.sha) {
           const blobRes = await fetch(
             `https://api.github.com/repos/${owner}/${repo}/git/blobs/${node.sha}`,
-            { cache: 'no-store', headers: { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }
+            { cache: 'no-store', headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github.raw+json' } }
           );
           if (blobRes.ok) return await blobRes.json();
         }
@@ -967,11 +889,11 @@ async function syncFromFeed(manual = false, preferApi = false) {
     const v4Snaps = allSnaps.filter(s => s.parserVersion === APP_PARSER_VERSION);
 
     if (!allSnaps.length) {
-      if (manual) toast('Feed has 0 snapshots (check GitHub Actions).');
+      if (manual) toast('data/osd_feed.json me 0 snapshots hain — GitHub Actions log check karein.');
       return;
     }
     if (!v4Snaps.length) {
-      if (manual) toast('Feed still has old v3 format — click Fetch Mail.');
+      if (manual) toast('Feed me purana v3 data hai — GitHub par scripts/fetch_email_osd.py update karke Fetch Mail Now chalayein.');
       return;
     }
 
@@ -987,7 +909,7 @@ async function syncFromFeed(manual = false, preferApi = false) {
       recalculateReportFrom3Sheets(true);
       await saveLocalState(); renderAll();
       if (settings.cloudUrl && settings.accessPin) await pushToCloud(true);
-      document.getElementById('syncStatusText').textContent = `Mail Synced (${state.partWise.length} rows)`;
+      document.getElementById('syncStatusText').textContent = `Mail Synced (${state.partWise.length} Process rows, ${state.dateWise.length} Date rows)`;
       if (manual) toast(`Synced ${state.partWise.length} Part Wise & ${state.dateWise.length} Date wise rows!`);
     } else if (manual) toast('Feed up-to-date (or locked by Verified Until).');
   } catch (err) {
@@ -996,43 +918,68 @@ async function syncFromFeed(manual = false, preferApi = false) {
 }
 
 async function triggerFetchMailNow() {
-  if (!settings.ghOwner || !settings.ghRepo || !settings.ghToken) {
-    toast('Add GitHub Repo & PAT in Settings to trigger mail fetch.');
+  const owner = settings.ghOwner || 'akashgcalifonix-crypto';
+  const repo = settings.ghRepo || 'osd-report-tool';
+  const tok = cleanToken(settings.ghToken);
+  if (!tok) {
+    toast('Settings me GitHub PAT daalein (Classic token: repo + workflow).');
     openSettings(); return;
   }
+
   const btn = document.getElementById('btnFetchMailNow');
   const statusEl = document.getElementById('syncStatusText');
-  const headers = { Authorization: `Bearer ${settings.ghToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  const headers = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
 
   try {
-    btn.disabled = true; btn.textContent = 'Fetching...';
-    statusEl.textContent = 'Triggering Gmail fetch workflow...';
-    const dispatchedAt = Date.now() - 5000;
+    btn.disabled = true; btn.textContent = 'Fetching Mail...';
+    statusEl.textContent = 'Connecting to GitHub Actions...';
 
+    // Auto-detect default branch and workflow id
+    const rRepo = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { cache: 'no-store', headers });
+    if (rRepo.status === 401) throw new Error('401 Invalid GitHub PAT — Settings me naya token daalein.');
+    if (rRepo.status === 404) throw new Error(`404 Repo "${owner}/${repo}" not found.`);
+    if (!rRepo.ok) throw new Error(`Repo error (${rRepo.status})`);
+    const defBranch = (await rRepo.json()).default_branch || 'main';
+
+    const rWfs = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows`, { cache: 'no-store', headers });
+    if (rWfs.status === 403) throw new Error('403 PAT me "workflow" / "Actions R/W" permission missing hai.');
+    const wfs = (await rWfs.json()).workflows || [];
+    const targetWf = wfs.find(w => w.path.includes('osd')) || wfs[0];
+    if (!targetWf) throw new Error('Repo me koi .github/workflows/*.yml file nahi mili.');
+
+    const dispatchedAt = Date.now() - 8000;
     const dispRes = await fetch(
-      `https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/dispatches`,
-      { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) }
+      `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${targetWf.id}/dispatches`,
+      { method: 'POST', headers, body: JSON.stringify({ ref: defBranch }) }
     );
-    if (!dispRes.ok) throw new Error(`Dispatch failed (${dispRes.status})`);
+    if (!dispRes.ok) {
+      const txt = await dispRes.text();
+      throw new Error(`Dispatch failed (${dispRes.status}): ${txt}`);
+    }
 
-    toast('Gmail fetch started...');
+    toast('Gmail fetch started on GitHub...');
     for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 4000));
       statusEl.textContent = `Reading Gmail & parsing Excel... (${(i + 1) * 4}s)`;
-      const runsRes = await fetch(`https://api.github.com/repos/${settings.ghOwner}/${settings.ghRepo}/actions/workflows/fetch_osd_mail.yml/runs?per_page=1`, { cache: 'no-store', headers });
+      const runsRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/${targetWf.id}/runs?per_page=1`, { cache: 'no-store', headers });
       if (!runsRes.ok) continue;
       const latest = (await runsRes.json()).workflow_runs?.[0];
       if (latest && new Date(latest.created_at).getTime() >= dispatchedAt && latest.status === 'completed') {
-        if (latest.conclusion !== 'success') throw new Error(`Workflow status: ${latest.conclusion}`);
+        if (latest.conclusion !== 'success') {
+          statusEl.innerHTML = `Workflow Failed (${esc(latest.conclusion)}) — <a class="hlink" href="${escAttr(latest.html_url)}" target="_blank">Open Actions Log</a>`;
+          throw new Error(`Actions run failed (${latest.conclusion}). Open Actions Log link.`);
+        }
         break;
       }
     }
     await syncFromFeed(true, true);
   } catch (err) {
-    statusEl.textContent = 'Fetch Mail Error';
-    toast('Fetch Mail Error: ' + err.message);
+    if (!statusEl.innerHTML.includes('Open Actions Log')) {
+      statusEl.innerHTML = `Fetch Error: ${esc(err.message)} — <a class="hlink" href="https://github.com/${escAttr(owner)}/${escAttr(repo)}/actions" target="_blank">Check Actions</a>`;
+    }
+    toast(err.message);
   } finally {
-    btn.disabled = false; btn.textContent = 'Fetch Mail';
+    btn.disabled = false; btn.textContent = 'Fetch Mail Now';
   }
 }
 
@@ -1208,7 +1155,7 @@ async function ingestWorkbook(wb, filename) {
   mergeParsedSheets(parsed, false);
   recalculateReportFrom3Sheets(true);
   await saveLocalState(); renderAll(); pushToCloud(true);
-  document.getElementById('syncStatusText').textContent = `Excel Loaded (${parsed.partWise.length} Process rows)`;
+  document.getElementById('syncStatusText').textContent = `Excel Loaded (${parsed.partWise.length} Process rows, ${parsed.dateWise.length} Date rows)`;
   toast(osdUpdated ? `Synced OS&D baseline from ${filename}!` : `Imported ${filename}: Sumry=${parsed.modelSummary.length}, PartWise(Process)=${parsed.partWise.length}, DateWise=${parsed.dateWise.length}`);
 }
 
@@ -1436,8 +1383,6 @@ function getGroupedPairs() {
 // ===================== RENDERING =====================
 function renderAll() {
   document.getElementById('verifiedUntilInput').value = state.verifiedUntil || '';
-  const mobV = document.getElementById('verifiedUntilInputMob');
-  if (mobV) mobV.value = state.verifiedUntil || '';
   const safe = fn => { try { fn(); } catch (e) { console.error(fn.name, e); } };
   safe(populateGlobalFilters);
   safe(renderKpis);
@@ -1460,11 +1405,11 @@ function renderKpis() {
   const ccRate = byProd['Charging Case'].prod > 0 ? (byProd['Charging Case'].proc / byProd['Charging Case'].prod) * 100 : 0;
 
   document.getElementById('kpiCards').innerHTML = `
-    <div class="card"><div class="lbl">Production Value</div><div class="val">₹${fmtINR(totalProd)}</div><div class="sub">${dw.length} Date-Model rows</div></div>
-    <div class="card"><div class="lbl">Process Scrap</div><div class="val">₹${fmtINR(totalProc)}</div><div class="sub">Overall: ${ratePill(ovRate)}</div></div>
-    <div class="card"><div class="lbl">Earbuds Loss %</div><div class="val">${ratePill(ebRate)}</div><div class="sub">Scrap: ₹${fmtINR(byProd['Earbuds'].proc)}</div></div>
-    <div class="card"><div class="lbl">Charging Case %</div><div class="val">${ratePill(ccRate)}</div><div class="sub">Scrap: ₹${fmtINR(byProd['Charging Case'].proc)}</div></div>
-    <div class="card"><div class="lbl">Part Rows (Process)</div><div class="val">${pw.length}</div><div class="sub">Net: ₹${fmtINR(pwVal)}</div></div>
+    <div class="card"><div class="lbl">Production Value (Date wise)</div><div class="val">₹${fmtINR(totalProd)}</div><div class="sub">${dw.length} Date-Model rows</div></div>
+    <div class="card"><div class="lbl">Process Scrap (Date wise)</div><div class="val">₹${fmtINR(totalProc)}</div><div class="sub">Overall Loss: ${ratePill(ovRate)}</div></div>
+    <div class="card"><div class="lbl">Earbuds Loss Rate</div><div class="val">${ratePill(ebRate)}</div><div class="sub">Scrap: ₹${fmtINR(byProd['Earbuds'].proc)}</div></div>
+    <div class="card"><div class="lbl">Charging Case Loss Rate</div><div class="val">${ratePill(ccRate)}</div><div class="sub">Scrap: ₹${fmtINR(byProd['Charging Case'].proc)}</div></div>
+    <div class="card"><div class="lbl">Part Wise Rows (No RMD)</div><div class="val">${pw.length}</div><div class="sub">Net Value: ₹${fmtINR(pwVal)}</div></div>
   `;
 }
 
@@ -1503,27 +1448,11 @@ function renderDashboard() {
     byMat[mk].lines.add(ln); byMat[mk].q += num(p.rejectQty); byMat[mk].v += num(p.rejectValue);
   }
 
-  const topMats = Object.values(byMat).sort((a, b) => b.v - a.v).slice(0, 20);
-  document.getElementById('dashMatBody').innerHTML = topMats.map(m => `
+  document.getElementById('dashMatBody').innerHTML = Object.values(byMat).sort((a, b) => b.v - a.v).slice(0, 20).map(m => `
     <tr><td class="sticky-col left"><a class="hlink" onclick="openPairSheet('${escAttr(m.fam + '\u0001' + m.fl)}','${escAttr(m.ty)}')">${esc(m.desc)}</a></td>
     <td class="left">${esc(m.mat)}</td><td class="left">${esc(m.fam)}</td><td class="left">${esc(m.fl)}</td><td class="left">${esc(m.ty)}</td>
     <td>${esc([...m.lines].join(', '))}</td><td>${fmtDec(m.price)}</td><td>${fmtINR(m.q)}</td><td><b>₹${fmtINR(m.v)}</b></td></tr>
   `).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">No data</td></tr>';
-
-  document.getElementById('dashMatMobileCards').innerHTML = topMats.map(m => `
-    <div class="m-card" onclick="openPairSheet('${escAttr(m.fam + '\u0001' + m.fl)}','${escAttr(m.ty)}')">
-      <div class="m-card-top">
-        <div>
-          <div class="m-card-title">${esc(m.desc)}</div>
-          <div class="m-card-sub">${esc(m.fam)} &bull; ${esc(m.fl)} &bull; ${esc(m.ty)}</div>
-        </div>
-        <b>₹${fmtINR(m.v)}</b>
-      </div>
-      <div class="m-card-grid">
-        <div class="m-card-kv"><span>Line(s)</span><b>${esc([...m.lines].join(', '))}</b></div>
-        <div class="m-card-kv"><span>Qty &times; Price</span><b>${fmtINR(m.q)} &times; ₹${fmtDec(m.price)}</b></div>
-      </div>
-    </div>`).join('') || '<div style="color:var(--muted);text-align:center;padding:12px;">No material data yet.</div>';
 
   document.getElementById('dashLineBody').innerHTML = Object.values(byLine).sort((a, b) => b.v - a.v).slice(0, 20).map(l => {
     const topF = Object.entries(l.fams).sort((a, b) => b[1] - a[1])[0];
@@ -1552,18 +1481,14 @@ function applyDashboardFloorFilter(floorName) {
   switchTab('tabSummary', document.querySelectorAll('.tab-btn')[1]);
 }
 
-// TAB 2: HYPERLINKED SUMMARY + MOBILE CARDS + PROD VALUE + LOSS RATE %
 function renderSummaryTable() {
   const tbl = document.getElementById('summaryTable');
-  const mobBox = document.getElementById('summaryMobileCards');
   const mode = document.getElementById('groupByMode')?.value || 'family';
   const { rows, pairs } = getGroupedPairs();
   const dw = getFilteredDateWise();
-
   if (!rows.length) {
     document.getElementById('summaryPeriodLbl').textContent = '';
     tbl.innerHTML = '<tbody><tr><td class="left" style="padding:20px;color:var(--muted);">No Process rows match current filters.</td></tr></tbody>';
-    mobBox.innerHTML = '<div class="panel-box" style="color:var(--muted);text-align:center;">No Process rows match current filters.</div>';
     return;
   }
   const dates = rows.map(r => r.docDate).sort();
@@ -1578,8 +1503,7 @@ function renderSummaryTable() {
 
   const enriched = pairs.map(p => {
     const prodInfo = prodLookup[p.model] || { qty: 0, val: 0 };
-    const rejQty = sum(p.rows, 'rejectQty');
-    const rejVal = sum(p.rows, 'rejectValue');
+    const rejQty = sum(p.rows, 'rejectQty'), rejVal = sum(p.rows, 'rejectValue');
     const lossPct = prodInfo.val > 0 ? (rejVal / prodInfo.val) * 100 : 0;
     return { ...p, prodQty: prodInfo.qty, prodVal: prodInfo.val, rejQty, rejVal, lossPct };
   }).filter(p => {
@@ -1596,33 +1520,6 @@ function renderSummaryTable() {
   const grandRejVal = enriched.reduce((s, p) => s + p.rejVal, 0);
   const grandLossPct = grandProdVal > 0 ? (grandRejVal / grandProdVal) * 100 : 0;
 
-  // Mobile Cards
-  mobBox.innerHTML = `
-    <div class="m-card" style="background:#f1f5f9;">
-      <div class="m-card-top">
-        <div><div class="m-card-title" style="color:#0f172a;">Grand Total (${enriched.length} groups)</div></div>
-        <div>${ratePill(grandLossPct)}</div>
-      </div>
-      <div class="m-card-grid">
-        <div class="m-card-kv"><span>Total Prod Value</span><b>₹${fmtINR(grandProdVal)}</b></div>
-        <div class="m-card-kv"><span>Total Reject Value</span><b>₹${fmtINR(grandRejVal)}</b></div>
-      </div>
-    </div>` + enriched.map(p => `
-    <div class="m-card" onclick="openPairSheet('${escAttr(p.key)}')">
-      <div class="m-card-top">
-        <div>
-          <div class="m-card-title">${esc(p.model)}</div>
-          <div class="m-card-sub">Floor: <b>${esc(p.product)}</b> &bull; ${esc(uniq(p.rows, 'cate'))}</div>
-        </div>
-        <div>${p.prodVal > 0 ? ratePill(p.lossPct) : '-'}</div>
-      </div>
-      <div class="m-card-grid">
-        <div class="m-card-kv"><span>Prod Value (${fmtINR(p.prodQty)} qty)</span><b>₹${fmtINR(p.prodVal)}</b></div>
-        <div class="m-card-kv"><span>Reject Value (${fmtINR(p.rejQty)} qty)</span><b>₹${fmtINR(p.rejVal)}</b></div>
-      </div>
-    </div>`).join('');
-
-  // PC Table
   tbl.innerHTML = `
     <thead>
       <tr>
@@ -2232,8 +2129,7 @@ function saveKnowledgeBase() {
   saveLocalState(); pushToCloud(true); toast(`Knowledge Base saved (${c} rules).`);
 }
 function saveVerifiedLock() {
-  const v = document.getElementById('verifiedUntilInput').value || document.getElementById('verifiedUntilInputMob')?.value || '';
-  state.verifiedUntil = v;
+  state.verifiedUntil = document.getElementById('verifiedUntilInput').value || '';
   saveLocalState(); pushToCloud(true);
   toast(state.verifiedUntil ? `Locked up to ${state.verifiedUntil}.` : 'Lock cleared.');
 }
@@ -2244,39 +2140,35 @@ function switchTab(id, btn) {
   if (btn) btn.classList.add('active');
 }
 function openSettings() {
-  document.getElementById('cfgViewMode').value = settings.viewMode || 'auto';
   document.getElementById('cfgCloudUrl').value = settings.cloudUrl;
   document.getElementById('cfgAccessPin').value = settings.accessPin;
   document.getElementById('cfgGhOwner').value = settings.ghOwner;
   document.getElementById('cfgGhRepo').value = settings.ghRepo;
   document.getElementById('cfgGhToken').value = settings.ghToken;
   document.getElementById('cfgGeminiKey').value = settings.geminiKey;
+  document.getElementById('ghTestResult').textContent = '';
   document.getElementById('settingsModal').classList.add('open');
 }
 function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
 function saveSettings() {
-  settings.viewMode = document.getElementById('cfgViewMode').value || 'auto';
   settings.cloudUrl = document.getElementById('cfgCloudUrl').value.trim();
   settings.accessPin = document.getElementById('cfgAccessPin').value.trim();
   settings.ghOwner = document.getElementById('cfgGhOwner').value.trim() || 'akashgcalifonix-crypto';
   settings.ghRepo = document.getElementById('cfgGhRepo').value.trim() || 'osd-report-tool';
-  settings.ghToken = document.getElementById('cfgGhToken').value.trim();
+  settings.ghToken = cleanToken(document.getElementById('cfgGhToken').value);
   settings.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
-  localStorage.setItem('osd_view_mode', settings.viewMode);
   localStorage.setItem('osd_cloud_url', settings.cloudUrl);
   localStorage.setItem('osd_access_pin', settings.accessPin);
   localStorage.setItem('osd_gh_owner', settings.ghOwner);
   localStorage.setItem('osd_gh_repo', settings.ghRepo);
   localStorage.setItem('osd_gh_token', settings.ghToken);
   localStorage.setItem('osd_gemini_key', settings.geminiKey);
-  applyViewMode();
   closeSettings(); toast('Settings saved locally.');
 }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function escAttr(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  applyViewMode();
   const saved = await loadLocalState();
   if (saved && saved.parserVersion === APP_PARSER_VERSION) {
     state = { ...state, ...saved, kb: { models: {}, materials: {}, ...(saved.kb || {}) }, osReport: { ...structuredClone(BASELINE_OS_REPORT), ...(saved.osReport || {}) } };
